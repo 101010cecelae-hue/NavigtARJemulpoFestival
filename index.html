@@ -1,0 +1,2311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Jemulpo AR Compass</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --mono:'Space Mono',monospace;
+  --sans:'DM Sans',sans-serif;
+  --red:#e03420;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:var(--sans)}
+button{font-family:var(--sans);cursor:pointer;border:none;background:none}
+
+#video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;transition:opacity .4s}
+
+#permScreen{
+  position:fixed;inset:0;z-index:300;
+  background:linear-gradient(160deg,rgba(4,6,14,.98),rgba(16,8,6,.98));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:18px;padding:40px 32px;
+}
+.perm-ring{
+  width:88px;height:88px;border-radius:50%;
+  background:radial-gradient(circle at 32% 26%,rgba(120,140,255,.30),rgba(4,6,14,.82));
+  border:1.5px solid rgba(130,150,250,.45);
+  display:flex;align-items:center;justify-content:center;font-size:40px;
+  box-shadow:0 0 40px rgba(110,130,240,.28),inset 0 1px 0 rgba(255,255,255,.16);
+  position:relative;
+}
+.perm-ring::before{content:'';position:absolute;inset:-12px;border-radius:50%;border:1px solid rgba(130,150,250,.20);animation:rpulse 2.8s ease-out infinite}
+@keyframes rpulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.6);opacity:0}}
+.perm-title{font-size:24px;font-weight:600;color:rgba(242,234,228,.96);text-align:center}
+.perm-tag{font-family:var(--mono);font-size:9px;letter-spacing:3px;color:rgba(150,170,255,.92);margin-top:-6px}
+.perm-sub{font-size:14px;color:rgba(180,168,158,.58);text-align:center;line-height:1.65;max-width:272px}
+.perm-btn{
+  margin-top:6px;padding:15px 44px;border-radius:28px;
+  font-size:16px;font-weight:600;
+  color:rgba(232,238,255,.98);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(255,255,255,.42) 0%,rgba(255,255,255,.14) 45%,rgba(255,255,255,.02) 70%),
+    linear-gradient(148deg,rgba(120,135,235,.42) 0%,rgba(95,80,210,.32) 55%,rgba(70,55,180,.28) 100%);
+  border:1px solid rgba(170,185,255,.45);
+  backdrop-filter:blur(20px) saturate(1.6);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.42),
+    inset 0 -2px 8px rgba(40,30,120,.25),
+    0 8px 28px rgba(70,80,200,.42),
+    0 0 0 1px rgba(255,255,255,.06);
+  position:relative;overflow:hidden;
+  transition:transform .18s;
+}
+.perm-btn::before{
+  content:'';position:absolute;top:4px;left:18%;
+  width:64%;height:34%;
+  background:linear-gradient(135deg,rgba(255,255,255,.55) 0%,transparent 100%);
+  border-radius:50%;transform:rotate(-6deg);
+  pointer-events:none;
+}
+.perm-btn:active{transform:scale(.97)}
+
+#arOverlay{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
+.co{position:absolute;width:28px;height:28px;border-color:rgba(220,88,60,.4);border-style:solid}
+.tl{top:14px;left:14px;border-width:2px 0 0 2px;border-radius:3px 0 0 0}
+.tr{top:14px;right:14px;border-width:2px 2px 0 0;border-radius:0 3px 0 0}
+.bl{bottom:128px;left:14px;border-width:0 0 2px 2px}
+.br{bottom:128px;right:14px;border-width:0 2px 2px 0}
+.scanline{position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(224,88,60,.3),rgba(224,88,60,.4),rgba(224,88,60,.3),transparent);animation:scan 8s linear infinite}
+@keyframes scan{0%{top:14px;opacity:1}92%{opacity:.6}100%{top:calc(100% - 130px);opacity:0}}
+.fest{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:rgba(6,8,18,.58);border:1px solid rgba(220,80,56,.28);border-radius:22px;padding:5px 20px;font-family:var(--mono);font-size:9px;letter-spacing:2.5px;color:rgba(234,128,108,.9);white-space:nowrap;backdrop-filter:blur(14px);display:none}
+.live{position:absolute;top:14px;right:54px;display:none;align-items:center;gap:5px;font-family:var(--mono);font-size:8px;letter-spacing:1.2px;color:rgba(224,88,60,.72)}
+.ldot{width:6px;height:6px;border-radius:50%;background:rgba(230,72,48,.9);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+
+#topHud{
+  position:fixed;top:60px;left:14px;right:14px;z-index:20;
+  display:none;
+  pointer-events:none;
+}
+.hud-bar{
+  background:rgba(10,12,22,.72);border:1px solid rgba(255,255,255,.1);
+  border-radius:18px;padding:10px 16px;
+  display:flex;align-items:center;gap:12px;
+  backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:0 4px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.1);
+}
+.hud-arrow{font-size:22px;color:rgba(255,255,255,.9);line-height:1}
+.hud-main{flex:1}
+.hud-instruction{font-size:18px;font-weight:600;color:rgba(255,255,255,.96);line-height:1.2}
+.hud-dist{font-family:var(--mono);font-size:11px;color:rgba(180,190,210,.6);margin-top:2px;letter-spacing:.5px}
+.hud-dest-chip{
+  display:flex;align-items:center;gap:6px;
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.16) 0%,rgba(140,160,250,.07) 55%,rgba(80,70,200,.03) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.30) 0%,rgba(35,32,72,.36) 100%);
+  border:1px solid rgba(170,185,255,.45);
+  border-radius:14px;padding:5px 12px;
+  pointer-events:all;
+}
+.hud-dest-icon{width:52px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:rgba(255,255,255,0.05);flex-shrink:0}
+.hud-dest-icon svg{width:52px;height:52px}
+.hud-dest-name{font-size:11px;font-weight:600;color:rgba(255,255,255,.94)}
+.hud-dest-sub{font-family:var(--mono);font-size:7.5px;color:rgba(180,150,140,.65);letter-spacing:.5px;margin-top:1px}
+
+/* TOP BUTTON ROW: horizontally centered cluster of action buttons that sits
+   above the direction HUD. Holds the Reservation button + Easy Path/View Path
+   mode buttons all in one row. */
+#topBtnRow{
+  position:fixed;top:14px;left:0;right:0;z-index:25;
+  display:none;justify-content:center;align-items:center;
+  gap:8px;
+  padding:0 12px;
+  pointer-events:none;
+}
+#topBtnRow > *{pointer-events:auto}
+
+/* Legacy containers — kept hidden so existing JS references don't error. */
+#modeBtns{display:none !important}
+#reserveBtnFloat{display:none !important}
+.mode-btn{
+  display:flex;align-items:center;gap:7px;
+  padding:9px 14px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.13);
+  background:rgba(10,12,24,.72);
+  backdrop-filter:blur(16px);
+  font-size:11px;font-weight:600;color:rgba(220,224,235,.85);
+  letter-spacing:.2px;white-space:nowrap;
+  box-shadow:0 2px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1);
+  transition:all .2s;
+  cursor:pointer;
+}
+.mode-btn .mb-icon{font-size:14px;line-height:1}
+.mode-btn:active{transform:scale(.96)}
+.mode-btn.active{
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.20) 0%,rgba(140,160,250,.08) 55%,rgba(80,70,200,.04) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.42) 0%,rgba(35,32,72,.50) 100%);
+  border-color:rgba(170,185,255,.55);
+  color:rgba(220,225,255,.97);
+  box-shadow:
+    0 0 0 1px rgba(150,165,250,.32),
+    0 4px 18px rgba(110,120,240,.42),
+    inset 0 1px 0 rgba(195,210,255,.28);
+}
+
+#zoomBtns{
+  /* Positioned above the route sheet (which is now at bottom:120px and
+     ~120px tall, top edge ~240px) so the zoom controls visually sit on
+     the map itself rather than on top of the sheet. */
+  position:fixed;bottom:260px;right:12px;z-index:25;
+  display:none;flex-direction:column;gap:6px;
+}
+.zoom-btn{
+  width:44px;height:44px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(255,255,255,.13);
+  background:rgba(10,12,24,.82);
+  backdrop-filter:blur(16px);
+  font-size:22px;font-weight:700;color:rgba(255,255,255,.88);
+  box-shadow:0 2px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1);
+  transition:all .15s;
+  cursor:pointer;
+  font-family:var(--mono);
+  line-height:1;
+  user-select:none;
+}
+.zoom-btn:active{transform:scale(.9);background:rgba(110,120,240,.30);border-color:rgba(170,185,255,.55)}
+
+#nearbyAlert{
+  position:fixed;top:68px;left:50%;transform:translateX(-50%);
+  background:rgba(200,52,32,.18);border:1px solid rgba(224,72,48,.55);
+  border-radius:22px;padding:6px 22px;
+  font-size:10px;color:rgba(255,188,168,.96);
+  letter-spacing:.4px;white-space:nowrap;display:none;z-index:21;
+  backdrop-filter:blur(12px);animation:pop .4s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes pop{from{transform:translateX(-50%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+
+#miniCompass{
+  position:fixed;bottom:134px;left:14px;z-index:22;
+  width:52px;height:52px;border-radius:50%;
+  background:rgba(8,10,22,.75);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(14px);
+  box-shadow:0 2px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);
+  display:none;align-items:center;justify-content:center;
+  flex-direction:column;
+  cursor:pointer;
+}
+.mc-n{font-family:var(--mono);font-size:9px;font-weight:700;color:rgba(220,50,28,.9);line-height:1;margin-bottom:1px}
+.mc-needle{width:3px;height:18px;position:relative;display:flex;flex-direction:column;align-items:center}
+.mc-n-up{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:10px solid rgba(220,30,12,.95);position:absolute;top:0;filter:drop-shadow(0 0 3px rgba(220,30,12,.7))}
+.mc-n-dn{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-top:8px solid rgba(120,130,150,.4);position:absolute;bottom:0}
+
+#arPin{
+  position:fixed;z-index:15;
+  display:flex;flex-direction:column;align-items:center;
+  opacity:0;pointer-events:none;
+  transition:opacity .45s ease,transform .45s cubic-bezier(.34,1.56,.64,1);
+  transform:scale(.7);
+  transform-origin:bottom center;
+  left:50%;top:28%;
+  translate:-50% 0;
+}
+#arPin.visible{opacity:1;pointer-events:all;transform:scale(1)}
+#arPin:active{transform:scale(.94)}
+/* PATH MODE: when this pin is shown in the Easy Path view it sits over the
+   road's vanishing point (red landing-pad target) and is significantly
+   larger so the icon + name + distance label read clearly. */
+#arPin.path-mode{
+  z-index:18;
+  /* The .pin-shell drop is a 84px square rotated -45°, so its sharp tip
+     visually protrudes ~17px below the shell box. With the label below,
+     the visual tip sits at ~86% of the element's height — anchoring there
+     keeps the tip glued to the same screen point under scaling. */
+  transform-origin:50% 86%;
+}
+#arPin.path-mode.visible{transform:scale(1.55)}
+#arPin.path-mode:active{transform:scale(1.45)}
+#arPin.path-mode .pin-name{
+  font-size:13px;
+  padding:6px 16px;
+  margin-top:8px;
+  border-radius:16px;
+}
+/* In path view the icon + name are enough — the meters-away line is hidden
+   so the destination card stays clean. */
+#arPin.path-mode .pin-dist{display:none}
+.pin-shell{
+  width:84px;height:84px;border-radius:50% 50% 50% 0;
+  transform:rotate(-45deg);position:relative;
+  background:
+    radial-gradient(ellipse at 28% 22%,rgba(255,255,255,.52) 0%,rgba(255,255,255,.18) 40%,rgba(255,255,255,.04) 70%),
+    linear-gradient(148deg,rgba(255,255,255,.28) 0%,rgba(200,210,230,.14) 55%,rgba(160,175,210,.08) 100%);
+  border:1px solid rgba(255,255,255,.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -2px 8px rgba(0,0,0,.2),
+    0 6px 28px rgba(0,0,0,.45),
+    0 0 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(18px) saturate(1.8);
+}
+.pin-shell::before{content:'';position:absolute;top:7px;left:9px;width:48%;height:28%;background:linear-gradient(135deg,rgba(255,255,255,.72) 0%,transparent 100%);border-radius:50%;transform:rotate(4deg)}
+.pin-icon-inner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);z-index:3}
+.pin-icon-inner svg{width:84px;height:84px}
+.pin-pulse{position:absolute;top:0;left:0;width:84px;height:84px;border-radius:50%;border:1.5px solid rgba(255,255,255,.38);animation:ppulse 2.2s ease-out infinite;pointer-events:none;transform:rotate(-45deg)}
+@keyframes ppulse{0%{transform:rotate(-45deg) scale(1);opacity:.65}100%{transform:rotate(-45deg) scale(2.8);opacity:0}}
+.pin-shadow-el{width:14px;height:4px;background:radial-gradient(ellipse,rgba(0,0,0,.35),transparent);border-radius:50%;margin-top:3px}
+.pin-name{margin-top:6px;background:rgba(8,10,22,.82);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:4px 13px;font-size:11px;font-weight:500;color:rgba(255,255,255,.95);white-space:nowrap;backdrop-filter:blur(12px)}
+.pin-dist{font-family:var(--mono);font-size:8px;color:rgba(190,200,220,.6);letter-spacing:.8px;margin-top:3px}
+
+#edgeArrow{position:fixed;z-index:14;pointer-events:none;display:none;width:48px;height:48px}
+#edgeArrow svg{width:100%;height:100%}
+
+/* ══ HOME VIEW: vertical destination list (replaces compass dial view) ══ */
+#homeView{
+  position:fixed;inset:0;z-index:11;display:none;
+  flex-direction:column;align-items:stretch;
+  padding:78px 16px 32px;
+  overflow:hidden;
+}
+.home-head{
+  flex-shrink:0;
+  padding:6px 8px 16px;
+}
+.home-eyebrow{
+  font-family:var(--mono);font-size:9px;font-weight:700;
+  letter-spacing:2.5px;color:rgba(170,185,255,.78);
+  text-transform:uppercase;margin-bottom:8px;
+}
+.home-ttl{
+  font-size:26px;font-weight:700;line-height:1.15;
+  color:rgba(255,255,255,.97);
+  letter-spacing:-.2px;
+}
+.home-sub{
+  margin-top:6px;
+  font-size:13px;color:rgba(190,200,220,.62);
+  line-height:1.4;
+}
+#homeList{
+  flex:1;
+  display:flex;flex-direction:column;align-items:center;gap:9px;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  padding:6px 4px 16px;
+}
+#homeList::-webkit-scrollbar{display:none}
+.home-row{
+  display:flex;align-items:center;gap:11px;
+  /* Smaller tile — narrower than full width, centered in column. */
+  width:75%;max-width:260px;
+  padding:10px 13px;
+  border-radius:15px;
+  /* Blue-purple periwinkle border on every tile */
+  border:1px solid rgba(170,185,255,.42);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.08) 0%,rgba(140,160,250,.04) 55%,rgba(80,70,200,.02) 80%),
+    linear-gradient(148deg,rgba(20,22,42,.62) 0%,rgba(10,12,26,.78) 100%);
+  backdrop-filter:blur(14px) saturate(1.4);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);
+  cursor:pointer;color:rgba(232,238,255,.96);
+  font-family:var(--sans);text-align:left;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.10),
+    0 4px 14px rgba(0,0,0,.40);
+  transition:transform .18s, border-color .25s, background .25s, box-shadow .25s;
+}
+.home-row:active{transform:scale(.97)}
+.home-row.active{
+  border-color:rgba(170,185,255,.55);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.20) 0%,rgba(140,160,250,.08) 55%,rgba(80,70,200,.04) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.45) 0%,rgba(35,32,72,.58) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.30),
+    0 0 0 1px rgba(150,165,250,.32),
+    0 6px 18px rgba(110,120,240,.40);
+}
+.home-row.nearby{
+  /* "Nearby" tiles get a brighter blue glow ring */
+  border-color:rgba(195,210,255,.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.20),
+    0 0 0 1px rgba(150,165,250,.28),
+    0 4px 18px rgba(110,120,240,.42);
+}
+.home-row-iw{
+  width:46px;height:46px;border-radius:11px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(255,255,255,.32) 0%,rgba(180,200,255,.12) 50%,rgba(120,140,240,.04) 80%),
+    linear-gradient(148deg,rgba(110,130,220,.22) 0%,rgba(60,55,135,.18) 100%);
+  border:1px solid rgba(170,185,255,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 3px 10px rgba(40,30,90,.34);
+  position:relative;overflow:hidden;
+}
+.home-row-iw::before{
+  content:'';position:absolute;top:2px;left:4px;width:52%;height:30%;
+  background:linear-gradient(135deg,rgba(255,255,255,.50) 0%,transparent 100%);
+  border-radius:50%;transform:rotate(3deg);
+  pointer-events:none;
+}
+.home-row-iw svg{width:40px;height:40px;position:relative;z-index:1}
+.home-row-text{flex:1;min-width:0}
+.home-row-name{
+  font-size:14px;font-weight:600;
+  color:rgba(255,255,255,.97);line-height:1.2;
+}
+.home-row-sub{
+  margin-top:2px;
+  font-size:9.5px;color:rgba(180,190,210,.66);
+  font-family:var(--mono);letter-spacing:.4px;
+}
+.home-row-dist{
+  display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+  flex-shrink:0;
+}
+.home-row-dnum{
+  font-family:var(--mono);font-size:11.5px;font-weight:700;
+  color:rgba(220,228,255,.92);letter-spacing:.3px;
+}
+.home-row-arrow{
+  font-size:17px;line-height:1;color:rgba(190,205,255,.55);
+}
+.home-row-near{
+  font-family:var(--mono);font-size:7.5px;font-weight:700;
+  letter-spacing:1.4px;color:rgba(220,228,255,.98);
+  /* Blue-purple liquid-glass treatment matching the rest of the new theme */
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.30) 0%,rgba(140,160,250,.14) 55%,rgba(80,70,200,.06) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.55) 0%,rgba(35,32,72,.62) 100%);
+  border:1px solid rgba(170,185,255,.55);
+  backdrop-filter:blur(10px) saturate(1.5);
+  -webkit-backdrop-filter:blur(10px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    0 2px 6px rgba(70,80,200,.45);
+  padding:1.5px 6px;border-radius:7px;
+  position:relative;
+}
+
+#compassView{
+  position:fixed;inset:0;z-index:11;display:none;
+  align-items:center;justify-content:flex-end;
+  flex-direction:column;gap:10px;
+  padding-bottom:8px;
+}
+.dest-tag{
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.30);
+  border-radius:22px;padding:5px 22px;
+  font-size:11px;font-weight:600;color:rgba(20,24,36,.94);
+  letter-spacing:.4px;white-space:nowrap;
+  backdrop-filter:blur(18px) saturate(1.8);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.62),0 2px 12px rgba(0,0,0,.16);
+}
+.comp-scene{width:212px;height:212px;perspective:680px;position:relative}
+.comp3d{width:100%;height:100%;position:relative;transform-style:preserve-3d;transform:rotateX(22deg)}
+.ring-halo{position:absolute;inset:-24px;border-radius:50%;border:1.5px solid rgba(255,255,255,.24);box-shadow:0 0 34px rgba(255,255,255,.18),0 0 68px rgba(210,225,255,.10)}
+.ring-bezel{
+  position:absolute;inset:-12px;border-radius:50%;
+  background:radial-gradient(ellipse at 28% 18%,rgba(255,255,255,.62) 0%,rgba(225,235,255,.22) 48%,transparent 70%),linear-gradient(148deg,rgba(242,246,255,.78) 0%,rgba(215,225,245,.64) 55%,rgba(185,200,230,.56) 100%);
+  border:1.5px solid rgba(255,255,255,.60);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.80),inset 0 -4px 14px rgba(165,185,225,.30),0 6px 30px rgba(0,0,30,.30);
+  backdrop-filter:blur(22px) saturate(1.7);
+}
+.ring-bezel::before{content:'';position:absolute;top:7px;left:16%;width:68%;height:22px;background:linear-gradient(135deg,rgba(255,255,255,.74) 0%,transparent 100%);border-radius:50%;transform:rotate(-8deg)}
+.ring-bezel::after{content:'';position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(255,255,255,.34)}
+.glass-face{
+  position:absolute;inset:0;border-radius:50%;overflow:hidden;
+  background:radial-gradient(ellipse at 30% 22%,rgba(255,255,255,.66) 0%,rgba(235,242,255,.36) 38%,transparent 60%),radial-gradient(circle at 50% 50%,rgba(215,228,252,.28) 0%,rgba(238,242,255,.78) 100%);
+  border:1px solid rgba(255,255,255,.52);
+  box-shadow:inset 0 0 42px rgba(195,212,255,.26),inset 0 2px 8px rgba(255,255,255,.54);
+  backdrop-filter:blur(20px) saturate(1.6);
+}
+.face-glare{position:absolute;top:9px;left:26px;width:50%;height:26px;background:linear-gradient(135deg,rgba(255,255,255,.76) 0%,transparent 100%);border-radius:50%;transform:rotate(-16deg)}
+.face-glare2{position:absolute;top:38px;left:12px;width:24%;height:10px;background:rgba(255,255,255,.34);border-radius:50%;transform:rotate(-8deg)}
+.dial{position:absolute;inset:16px;border-radius:50%}
+.dial-svg{position:absolute;inset:0;width:100%;height:100%}
+.cN,.cS,.cE,.cW{position:absolute;font-family:var(--mono);font-size:11px;font-weight:700}
+.cN{top:1px;left:50%;transform:translateX(-50%);color:rgba(210,28,8,.97);text-shadow:0 0 8px rgba(220,38,10,.52)}
+.cS{bottom:1px;left:50%;transform:translateX(-50%);color:rgba(50,60,90,.52)}
+.cE{right:2px;top:50%;transform:translateY(-50%);color:rgba(50,60,90,.52)}
+.cW{left:2px;top:50%;transform:translateY(-50%);color:rgba(50,60,90,.52)}
+.nwrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.needle{width:12px;height:118px;position:relative;display:flex;flex-direction:column;align-items:center}
+.nn{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:56px solid rgba(218,28,10,.97);position:absolute;top:0;filter:drop-shadow(0 0 6px rgba(218,28,10,.72))}
+.nn::after{content:'';position:absolute;top:9px;left:-3.5px;width:0;height:0;border-left:3.5px solid transparent;border-right:3.5px solid transparent;border-bottom:25px solid rgba(255,100,80,.36)}
+.ns{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:48px solid rgba(110,120,145,.45);position:absolute;bottom:0}
+.jewel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.92),rgba(220,30,12,.88) 55%,rgba(130,12,8,.97));border:2px solid rgba(255,255,255,.74);box-shadow:0 0 10px rgba(220,28,10,.42),inset 0 1px 3px rgba(255,255,255,.54);z-index:10}
+.pulse-ring,.pulse-ring2{position:absolute;inset:-14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);animation:pr 3s ease-out infinite}
+.pulse-ring2{inset:-26px;border-width:1px;border-color:rgba(255,255,255,.14);animation-delay:1.2s}
+@keyframes pr{0%{transform:scale(.94);opacity:.7}70%{transform:scale(1.07);opacity:0}100%{transform:scale(1.07);opacity:0}}
+.dist-area{margin-top:10px;text-align:center}
+.dist-num{font-family:var(--mono);font-size:28px;font-weight:700;color:rgba(255,255,255,.96);line-height:1;text-shadow:0 0 22px rgba(255,255,255,.42),0 1px 4px rgba(0,0,0,.28)}
+.dist-unit{font-family:var(--mono);font-size:8px;color:rgba(200,212,232,.62);letter-spacing:2.5px;margin-top:2px}
+
+#easyPathView{
+  /* Bottom inset reduced from 118 → 70 so the red road extends further
+     down on screen, aligning with the bottom of the picker tab area. */
+  position:fixed;inset:0 0 70px 0;z-index:11;display:none;
+  overflow:hidden;pointer-events:none;
+  perspective:900px;
+  perspective-origin:50% 100%;
+}
+#easyPathStage{
+  position:absolute;inset:0;width:100%;height:100%;
+  transform-origin:center bottom;
+  will-change:transform;
+  transform:translateZ(0);
+}
+#easyPathSvg{
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;
+  will-change:transform;
+}
+
+#mapView{
+  position:fixed;inset:0 0 118px 0;z-index:11;display:none;
+  overflow:hidden;background:#060c16;
+}
+#mapCanvas{position:absolute;inset:0;width:100%;height:100%}
+#routeSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
+#mapPins{position:absolute;inset:0;z-index:20}
+
+.mpin{
+  position:absolute;
+  /* Anchored so the element's BOTTOM edge sits at the lat/lng point. The
+     visible icon body sits above the coordinate. The actual dot indicator
+     is a SEPARATE sibling element (.mpin-tail-dot) placed at the exact
+     coordinate — keeping dot alignment independent of mpin flex height. */
+  transform:translate(-50%,-100%);
+  display:flex;flex-direction:column;align-items:center;
+  cursor:pointer;pointer-events:all;z-index:5;
+  transition:opacity .28s ease, transform .28s cubic-bezier(.34,1.56,.64,1);
+}
+.mpin.hidden{
+  opacity:0;pointer-events:none;
+  transform:translate(-50%,-100%) scale(0.6);
+}
+/* BLUE-PURPLE liquid glass icon container */
+.mpin-glass{
+  width:60px;height:60px;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse at 30% 24%,rgba(255,255,255,.42) 0%,rgba(180,200,255,.18) 45%,rgba(120,140,240,.06) 75%),
+    linear-gradient(148deg,rgba(140,160,255,.32) 0%,rgba(95,90,210,.22) 55%,rgba(70,55,180,.18) 100%);
+  border:1px solid rgba(170,185,255,.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 -2px 8px rgba(40,30,120,.30),
+    0 6px 22px rgba(70,80,200,.45),
+    0 0 0 1px rgba(170,185,255,.10);
+  backdrop-filter:blur(18px) saturate(1.7);
+  -webkit-backdrop-filter:blur(18px) saturate(1.7);
+  position:relative;overflow:hidden;
+  transition:all .25s;
+}
+.mpin-glass::before{
+  content:'';position:absolute;top:4px;left:5px;
+  width:52%;height:30%;
+  background:linear-gradient(135deg,rgba(255,255,255,.55) 0%,transparent 100%);
+  border-radius:50%;transform:rotate(3deg);
+}
+.mpin-glass svg{width:60px;height:60px;position:relative;z-index:1}
+/* Active/destination state — brighter blue-violet glow */
+.mpin.dest .mpin-glass{
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(255,255,255,.55) 0%,rgba(190,205,255,.30) 45%,rgba(140,160,255,.10) 75%),
+    linear-gradient(148deg,rgba(170,185,255,.48) 0%,rgba(120,110,235,.32) 55%,rgba(80,70,210,.26) 100%);
+  border-color:rgba(195,210,255,.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    0 0 0 2px rgba(150,165,250,.45),
+    0 6px 28px rgba(110,120,240,.62);
+}
+/* Stem fades from icon down to the tail tip */
+.mpin-stem{width:2px;height:8px;background:linear-gradient(rgba(255,255,255,.35),transparent);border-radius:1px}
+.mpin.dest .mpin-stem{background:linear-gradient(rgba(170,185,255,.85),transparent)}
+/* TAIL DOT — placed as a separate sibling element directly at (p.x, p.y)
+   with translate(-50%, -50%), so its center is GUARANTEED to be on the
+   exact lat/lng coordinate (= same point where the red route ends and
+   where the destRing is centered). No flex-layout math involved. */
+.mpin-tail-dot{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  width:10px;height:10px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,rgba(190,205,255,.95),rgba(95,90,210,.85));
+  box-shadow:0 0 8px rgba(120,140,255,.6),inset 0 1px 1px rgba(255,255,255,.55);
+  z-index:6;
+  transition:opacity .28s ease, transform .28s cubic-bezier(.34,1.56,.64,1);
+}
+.mpin-tail-dot.active{
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.95),rgba(120,110,235,.95));
+  box-shadow:0 0 12px rgba(150,165,250,.85),inset 0 1px 1px rgba(255,255,255,.7);
+}
+.mpin-tail-dot.hidden{
+  opacity:0;
+  transform:translate(-50%,-50%) scale(0.6);
+}
+/* Liquid-glass label sitting above the icon — blue-purple frosted */
+.mpin-lbl{
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.26) 0%,rgba(140,160,250,.10) 50%,rgba(80,70,200,.05) 80%),
+    linear-gradient(148deg,rgba(35,32,72,.78) 0%,rgba(20,18,52,.86) 100%);
+  backdrop-filter:blur(16px) saturate(1.7);
+  -webkit-backdrop-filter:blur(16px) saturate(1.7);
+  border:1px solid rgba(170,185,255,.32);
+  border-radius:11px;
+  padding:3px 10px;margin-bottom:4px;white-space:nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.30),
+    inset 0 -1px 4px rgba(20,16,60,.30),
+    0 3px 12px rgba(40,30,100,.55);
+  position:relative;
+}
+.mpin-lbl::before{
+  content:'';position:absolute;top:1px;left:18%;
+  width:64%;height:42%;
+  background:linear-gradient(135deg,rgba(220,230,255,.32) 0%,transparent 100%);
+  border-radius:9px 9px 30% 30%;
+  pointer-events:none;
+}
+.mpin.dest .mpin-lbl{
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(220,230,255,.42) 0%,rgba(150,165,250,.16) 55%,rgba(80,70,200,.06) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.78) 0%,rgba(30,25,90,.86) 100%);
+  border-color:rgba(195,210,255,.55);
+  box-shadow:
+    inset 0 1px 0 rgba(220,230,255,.45),
+    inset 0 -1px 4px rgba(30,25,90,.40),
+    0 3px 14px rgba(110,120,240,.55);
+}
+.mpin-name{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.96);line-height:1.15}
+.mpin-sub{font-size:8.5px;color:rgba(220,225,255,.65);font-family:var(--mono);letter-spacing:.3px;margin-top:1px}
+
+#mapUserDot{
+  /* Hidden — the red path now visually originates from the Incheon Station
+     POI on the map, not from the live user position. The compass + easy-
+     path views don't use this element, so hiding it only affects map view. */
+  display:none;
+  position:absolute;transform:translate(-50%,-50%);z-index:25;pointer-events:none;
+}
+#hdgLine{
+  position:absolute;bottom:50%;left:50%;
+  width:2px;height:48px;
+  background:linear-gradient(to top,rgba(232,48,26,0.9),transparent);
+  transform-origin:bottom center;
+  transform:translateX(-50%) rotate(0deg);
+  border-radius:1px;transition:transform .3s ease;
+}
+.udot{
+  width:18px;height:18px;border-radius:50%;
+  background:rgba(224,52,28,.95);
+  box-shadow:0 0 0 5px rgba(232,48,26,0.22),0 0 20px rgba(232,48,26,0.7);
+  animation:upulse 2s ease-in-out infinite;
+}
+@keyframes upulse{
+  0%,100%{box-shadow:0 0 0 5px rgba(232,48,26,0.22),0 0 20px rgba(232,48,26,0.7)}
+  50%{box-shadow:0 0 0 12px rgba(232,48,26,0.08),0 0 30px rgba(232,48,26,0.7)}
+}
+
+.map-ctrls{position:absolute;top:16px;right:14px;display:flex;flex-direction:column;gap:6px;z-index:30}
+.mctrl{
+  width:44px;height:44px;border-radius:14px;
+  background:rgba(14,18,34,0.90);
+  backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,0.16);
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;cursor:pointer;
+  box-shadow:0 4px 16px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1);
+  font-family:var(--mono);font-weight:700;color:rgba(255,255,255,.88);
+  transition:all .15s;
+  user-select:none;
+}
+.mctrl:active{transform:scale(.92);background:rgba(110,120,240,.32);border-color:rgba(170,185,255,.55)}
+.mctrl.on{background:rgba(110,120,240,0.30);border-color:rgba(170,185,255,0.55)}
+
+#mapTray{position:absolute;bottom:8px;left:0;right:0;z-index:30}
+#mapScroll{display:flex;gap:10px;padding:8px 16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
+#mapScroll::-webkit-scrollbar{display:none}
+.mcard{
+  flex-shrink:0;scroll-snap-align:center;
+  background:rgba(14,18,34,.90);
+  backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.10);border-radius:16px;
+  padding:9px 14px;cursor:pointer;
+  display:flex;align-items:center;gap:10px;min-width:180px;
+  transition:all .25s;
+  box-shadow:0 4px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.mcard.on{
+  /* Blue-purple liquid-glass glow matching the destination pin theme */
+  border-color:rgba(170,185,255,.78);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.20) 0%,rgba(140,160,250,.08) 55%,rgba(80,70,200,.04) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.28) 0%,rgba(35,32,72,.32) 100%);
+  box-shadow:
+    0 0 0 1px rgba(150,165,250,.32),
+    0 4px 20px rgba(110,120,240,.42),
+    inset 0 1px 0 rgba(195,210,255,.28);
+}
+.mcard-ico{
+  width:62px;height:62px;border-radius:14px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse at 30% 24%,rgba(255,255,255,.48) 0%,rgba(255,255,255,.15) 45%,rgba(255,255,255,.03) 70%),
+    linear-gradient(148deg,rgba(255,255,255,.22) 0%,rgba(200,215,240,.10) 55%,rgba(160,180,220,.06) 100%);
+  border:1px solid rgba(255,255,255,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.52),inset 0 -2px 6px rgba(0,0,0,.15),0 2px 8px rgba(0,0,0,.28);
+  backdrop-filter:blur(14px) saturate(1.5);
+  position:relative;overflow:hidden;
+}
+.mcard-ico::before{
+  content:'';position:absolute;top:3px;left:4px;
+  width:55%;height:36%;
+  background:linear-gradient(135deg,rgba(255,255,255,.58) 0%,transparent 100%);
+  border-radius:50%;transform:rotate(3deg);
+}
+.mcard-ico svg{width:62px;height:62px;position:relative;z-index:1}
+.mcard-name{font-size:13px;font-weight:600;color:rgba(255,255,255,.95)}
+.mcard-dist{font-family:var(--mono);font-size:11px;color:rgba(255,255,255,.40);margin-top:2px}
+
+#routeSheet{
+  /* CRITICAL: #mapView is position:fixed with inset:0 0 118px 0, so its
+     bottom edge is 118px ABOVE the screen bottom. That means a sheet
+     `bottom:N` inside mapView places the sheet's bottom at (N + 118)px
+     from the screen bottom — must offset accordingly.
+     We want the sheet's TOP edge to sit just under the zoom-out (−) button.
+     Zoom buttons container is at bottom:260px (screen-relative); the −
+     button's TOP is at 260 + 44 = 304px from screen bottom. So the sheet
+     top should land around 295-300px from screen bottom (a small gap).
+     With sheet content ~150px tall, sheet bottom (screen-relative) = 145px;
+     within mapView that's 145 - 118 = 27px. */
+  position:absolute;bottom:18px;left:0;right:0;
+  background:rgba(8,11,22,0.96);
+  backdrop-filter:blur(22px) saturate(180%);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:24px 24px 0 0;
+  padding:18px 20px 24px;
+  z-index:35;
+  box-shadow:0 -8px 40px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.sheet-handle{width:34px;height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin:0 auto 14px}
+.sheet-ttl{font-size:20px;font-weight:700;color:rgba(255,255,255,.96);margin-bottom:4px}
+.sheet-meta{font-size:15px;color:rgba(255,255,255,.48)}
+.sheet-arrive{font-size:14px;color:rgba(255,255,255,.32);margin-top:3px}
+
+.map-poi-label{
+  position:absolute;transform:translate(-50%,-50%);
+  background:rgba(8,12,26,.88);
+  backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.12);border-radius:12px;
+  padding:6px 12px;z-index:15;pointer-events:none;
+  box-shadow:0 2px 12px rgba(0,0,0,.45);
+}
+.poi-name{font-size:13px;font-weight:600;color:rgba(255,255,255,.9)}
+.poi-sub{font-size:11px;color:rgba(255,255,255,.38)}
+
+#picker{
+  position:fixed;bottom:0;left:0;right:0;
+  padding:10px 14px 30px;
+  background:linear-gradient(to top,rgba(4,6,14,.97) 60%,transparent);
+  display:none;gap:10px;overflow-x:auto;scrollbar-width:none;z-index:20;
+  -webkit-overflow-scrolling:touch;
+  scroll-snap-type:x mandatory;
+  scroll-padding:0 14px;
+  transition:bottom .35s cubic-bezier(.34,1.56,.64,1), background .35s ease, padding .35s ease;
+}
+#picker::-webkit-scrollbar{display:none}
+.dbt{scroll-snap-align:start}
+/* HOME MODE: hide the bottom picker bar entirely — the home view itself
+   shows destinations as a vertical stack. The horizontal carousel picker
+   only appears in path/map views. !important is needed because showUI sets
+   the picker's inline display:flex, which would otherwise win over this. */
+body.view-home #picker{
+  display:none !important;
+}
+/* Hide the nav HUD on home — the home view is its own self-contained
+   landing page with its own header and inline tile picker. The top button
+   row (Reservation + Easy Path + View Path) IS visible on home so the user
+   can switch views. */
+body.view-home #topHud,
+body.view-home #modeSegmented{
+  display:none !important;
+}
+.dbt{
+  flex:0 0 auto;min-width:96px;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:10px 13px 9px;border-radius:18px;
+  border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);
+  cursor:pointer;transition:all .22s;pointer-events:all;
+}
+.dbt:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
+/* ACTIVE state — blue-purple liquid-glass glow matching the map pins */
+.dbt.active{
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.18) 0%,rgba(140,160,250,.08) 55%,rgba(80,70,200,.04) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.26) 0%,rgba(35,32,72,.30) 100%);
+  border-color:rgba(170,185,255,.55);
+}
+/* NEARBY state — bright blue-purple liquid-glass glow matching the home tile
+   nearby treatment. Replaces the previous warm-amber accent. */
+.dbt.nearby{
+  border-color:rgba(195,210,255,.78);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.16) 0%,rgba(140,160,250,.06) 55%,rgba(80,70,200,.03) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.22) 0%,rgba(35,32,72,.28) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.18),
+    0 0 0 1px rgba(150,165,250,.28),
+    0 4px 16px rgba(110,120,240,.40);
+}
+.dbt-iw{
+  width:68px;height:68px;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse at 30% 24%,rgba(255,255,255,.48) 0%,rgba(255,255,255,.15) 45%,rgba(255,255,255,.03) 70%),
+    linear-gradient(148deg,rgba(255,255,255,.22) 0%,rgba(200,215,240,.10) 55%,rgba(160,180,220,.06) 100%);
+  border:1px solid rgba(255,255,255,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.52),inset 0 -2px 6px rgba(0,0,0,.15),0 2px 10px rgba(0,0,0,.3);
+  backdrop-filter:blur(16px) saturate(1.6);
+  position:relative;overflow:hidden;
+}
+.dbt-iw::before{content:'';position:absolute;top:3px;left:4px;width:55%;height:36%;background:linear-gradient(135deg,rgba(255,255,255,.58) 0%,transparent 100%);border-radius:50%;transform:rotate(3deg)}
+.dbt-iw svg{width:68px;height:68px;position:relative;z-index:1}
+.dbt.active .dbt-iw{box-shadow:inset 0 1px 0 rgba(255,255,255,.52),0 0 0 2px rgba(150,165,250,.5),0 4px 16px rgba(110,120,240,.55)}
+.dn{font-size:9.5px;color:rgba(182,190,186,.78);text-align:center;line-height:1.25}
+.dbt.active .dn{color:rgba(220,225,255,.96)}
+.dd{font-family:var(--mono);font-size:7.5px;color:rgba(140,150,145,.46);letter-spacing:.3px}
+.dbt.active .dd{color:rgba(180,190,250,.78)}
+
+/* MISSION / QUEST BUTTON below the compass dial */
+.mission-btn{
+  display:flex;align-items:center;gap:12px;
+  margin-top:14px;
+  padding:9px 16px 9px 11px;
+  border-radius:22px;
+  border:1px solid rgba(170,185,255,.42);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.20) 0%,rgba(140,160,250,.08) 55%,rgba(80,70,200,.04) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.42) 0%,rgba(35,32,72,.55) 100%);
+  backdrop-filter:blur(18px) saturate(1.5);
+  -webkit-backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    0 6px 22px rgba(70,80,200,.45),
+    0 0 0 1px rgba(255,255,255,.06);
+  cursor:pointer;color:rgba(232,238,255,.96);
+  font-family:var(--sans);
+  transition:transform .18s, box-shadow .25s;
+}
+.mission-btn:active{transform:scale(.97)}
+.mission-glyph{
+  width:34px;height:34px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 30%,rgba(255,200,140,.95),rgba(232,120,40,.88));
+  box-shadow:
+    0 0 14px rgba(255,160,80,.65),
+    inset 0 1px 1px rgba(255,255,255,.45),
+    inset 0 -2px 6px rgba(160,60,10,.25);
+  flex-shrink:0;
+  position:relative;overflow:hidden;
+}
+/* Lantern SVG sits inside the glow halo. Aspect ratio 24:63 ≈ 0.38, so
+   at 28px tall it's about 11px wide — leaves comfortable padding inside
+   the 34px halo. drop-shadow gives it a soft glow against the warm bg. */
+.mission-glyph svg{
+  height:28px;width:auto;
+  filter:drop-shadow(0 1px 1.5px rgba(80,30,0,.55)) drop-shadow(0 0 4px rgba(255,255,210,.4));
+}
+.mission-stack{display:flex;flex-direction:column;line-height:1.1;align-items:flex-start}
+.mission-tag{
+  font-family:var(--mono);font-size:7.5px;font-weight:700;
+  letter-spacing:1.6px;color:rgba(190,205,255,.92);
+}
+.mission-name{font-size:13px;font-weight:600;margin-top:2px;color:rgba(255,255,255,.96)}
+.mission-arrow{
+  font-size:18px;line-height:1;color:rgba(190,205,255,.65);
+  margin-left:4px;
+}
+.mission-btn{transition:transform .18s, box-shadow .25s, border-color .25s}
+/* Active (quest engaged) — warmer amber border + glow to signal "tracking" */
+.mission-btn.active{
+  border-color:rgba(255,180,100,.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.36),
+    0 6px 26px rgba(255,140,60,.45),
+    0 0 0 1px rgba(255,200,140,.18);
+}
+.mission-btn.active .mission-tag{color:rgba(255,210,150,.96)}
+.mission-btn.active .mission-arrow{color:rgba(255,200,140,.85)}
+
+/* LANTERN QUEST PIN: floats to the LEFT of the compass dial inside .comp-scene.
+   Hidden by default; revealed when .on is set on the wrapper. The pin combines
+   a warm glowing halo + the lantern SVG + a callout label. */
+#lanternPin{
+  position:absolute;top:50%;left:-8px;
+  transform:translate(-100%,-50%) scale(.7);
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  opacity:0;pointer-events:none;
+  transition:opacity .35s ease, transform .45s cubic-bezier(.34,1.56,.64,1);
+  z-index:6;
+}
+#lanternPin.on{
+  opacity:1;
+  transform:translate(-100%,-50%) scale(1);
+}
+.lantern-glow{
+  position:absolute;
+  top:50%;left:50%;
+  width:96px;height:96px;
+  transform:translate(-50%,-46%);
+  border-radius:50%;
+  background:
+    radial-gradient(circle at 50% 50%,
+      rgba(255,200,120,.55) 0%,
+      rgba(255,150,60,.32) 35%,
+      rgba(232,90,30,.12) 60%,
+      transparent 80%);
+  filter:blur(2px);
+  pointer-events:none;
+  animation:lanternPulse 2.4s ease-in-out infinite;
+}
+@keyframes lanternPulse{
+  0%,100%{transform:translate(-50%,-46%) scale(1);   opacity:.85}
+  50%    {transform:translate(-50%,-46%) scale(1.18); opacity:1}
+}
+.lantern-svg{
+  width:auto;height:54px;
+  position:relative;z-index:1;
+  filter:
+    drop-shadow(0 0 8px rgba(255,200,100,.95))
+    drop-shadow(0 0 16px rgba(255,140,60,.55))
+    drop-shadow(0 1px 1.5px rgba(80,30,0,.55));
+}
+.lantern-label{
+  position:relative;z-index:1;
+  font-family:var(--mono);
+  font-size:8.5px;font-weight:700;letter-spacing:1.6px;
+  color:rgba(255,220,180,.96);
+  background:rgba(60,30,8,.62);
+  border:1px solid rgba(255,180,100,.45);
+  border-radius:10px;padding:2px 8px;
+  text-transform:uppercase;
+  box-shadow:0 2px 10px rgba(180,80,20,.5),inset 0 1px 0 rgba(255,210,150,.32);
+  backdrop-filter:blur(8px);
+}
+
+#sensorNote{position:fixed;bottom:122px;left:50%;transform:translateX(-50%);background:rgba(8,10,20,.72);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:5px 16px;font-family:var(--mono);font-size:8px;color:rgba(200,210,228,.62);white-space:nowrap;z-index:25;letter-spacing:.6px;backdrop-filter:blur(10px);display:none;pointer-events:all;cursor:pointer}
+
+/* ══ COSMETIC MODE SEGMENTED CONTROL ══ */
+#modeSegmented{
+  position:fixed;top:14px;left:0;right:0;z-index:21;
+  display:none;justify-content:center;
+  pointer-events:none;
+}
+.seg-pill{
+  display:flex;gap:2px;
+  padding:4px;border-radius:24px;
+  background:rgba(8,10,22,.62);
+  border:1px solid rgba(255,255,255,.12);
+  backdrop-filter:blur(18px) saturate(1.5);
+  -webkit-backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:0 4px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
+  pointer-events:auto;
+  max-width:calc(100% - 16px);
+  overflow:hidden;
+}
+.seg-btn{
+  display:flex;align-items:center;gap:5px;
+  padding:7px 16px;border-radius:20px;
+  font-family:var(--sans);font-size:11.5px;font-weight:600;
+  color:rgba(220,224,235,.65);
+  background:transparent;border:none;
+  white-space:nowrap;cursor:pointer;
+  transition:all .22s;
+}
+.seg-btn:hover{color:rgba(245,247,255,.95)}
+.seg-btn.active{
+  color:rgba(255,255,255,.98);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(255,255,255,.22) 0%,rgba(180,200,255,.10) 50%,rgba(120,140,240,.05) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.55) 0%,rgba(35,32,72,.65) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    inset 0 -1px 4px rgba(20,16,60,.30),
+    0 2px 10px rgba(70,80,200,.4);
+  border:1px solid rgba(170,185,255,.42);
+}
+
+/* ══ RESERVATION FLOATING BUTTON (left side, mirrors #modeBtns on right) ══ */
+.reserve-btn{
+  display:flex;align-items:center;gap:7px;
+  padding:9px 14px;border-radius:20px;
+  border:1px solid rgba(170,185,255,.40);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.20) 0%,rgba(140,160,250,.10) 55%,rgba(80,70,200,.05) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.45) 0%,rgba(35,32,72,.55) 100%);
+  backdrop-filter:blur(16px) saturate(1.5);
+  -webkit-backdrop-filter:blur(16px) saturate(1.5);
+  font-size:11px;font-weight:600;color:rgba(232,238,255,.96);
+  letter-spacing:.2px;white-space:nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.30),
+    0 4px 18px rgba(70,80,200,.42),
+    0 0 0 1px rgba(255,255,255,.05);
+  transition:all .2s;
+  cursor:pointer;
+}
+.reserve-btn:active{transform:scale(.96)}
+.reserve-btn .rb-ico{font-size:13px;line-height:1}
+
+/* ══ RESERVATION MODAL ══ */
+#reserveModal{
+  position:fixed;inset:0;z-index:200;display:none;
+  align-items:flex-end;justify-content:center;
+  background:rgba(4,6,14,.55);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  pointer-events:auto;
+}
+#reserveModal.open{display:flex;animation:rmFade .25s ease-out}
+@keyframes rmFade{from{opacity:0}to{opacity:1}}
+.reserve-sheet{
+  width:100%;max-width:430px;
+  background:
+    radial-gradient(ellipse at 30% 8%,rgba(190,205,255,.14) 0%,rgba(120,140,240,.05) 50%,transparent 80%),
+    linear-gradient(180deg,rgba(20,18,52,.95) 0%,rgba(8,10,22,.97) 100%);
+  border-top:1px solid rgba(170,185,255,.28);
+  border-radius:24px 24px 0 0;
+  padding:14px 18px 28px;
+  box-shadow:0 -8px 40px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08);
+  animation:rmSlide .35s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes rmSlide{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.reserve-handle{width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);margin:0 auto 16px}
+.reserve-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:14px;
+}
+.reserve-ttl{font-size:20px;font-weight:700;color:rgba(255,255,255,.96)}
+.reserve-close{
+  width:30px;height:30px;border-radius:50%;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.14);
+  color:rgba(220,224,235,.85);
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;cursor:pointer;
+}
+.reserve-card{
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.18) 0%,rgba(140,160,250,.06) 55%,rgba(80,70,200,.03) 80%),
+    linear-gradient(148deg,rgba(45,42,98,.55) 0%,rgba(25,22,62,.62) 100%);
+  border:1px solid rgba(170,185,255,.32);
+  border-radius:18px;
+  padding:14px 16px;
+  position:relative;overflow:hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.22),
+    0 4px 18px rgba(40,30,100,.48);
+}
+.reserve-card::before{
+  content:'';position:absolute;top:1px;left:8%;
+  width:84%;height:30%;
+  background:linear-gradient(135deg,rgba(220,230,255,.20) 0%,transparent 100%);
+  border-radius:17px 17px 60% 60%;
+  pointer-events:none;
+}
+.reserve-card-row{
+  display:flex;align-items:center;gap:14px;
+  position:relative;
+}
+.reserve-card-icon{
+  width:84px;height:84px;border-radius:18px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse at 30% 24%,rgba(255,255,255,.42) 0%,rgba(180,200,255,.18) 45%,rgba(120,140,240,.06) 75%),
+    linear-gradient(148deg,rgba(140,160,255,.32) 0%,rgba(95,90,210,.22) 55%,rgba(70,55,180,.18) 100%);
+  border:1px solid rgba(170,185,255,.48);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px rgba(70,80,200,.4);
+  position:relative;overflow:hidden;
+}
+.reserve-card-icon::before{
+  content:'';position:absolute;top:5px;left:6px;width:52%;height:30%;
+  background:linear-gradient(135deg,rgba(255,255,255,.55) 0%,transparent 100%);
+  border-radius:50%;transform:rotate(3deg);
+}
+.reserve-card-icon svg{width:64px;height:64px;position:relative;z-index:1}
+.reserve-card-info{flex:1;min-width:0}
+.reserve-card-tag{
+  display:inline-block;
+  font-family:var(--mono);font-size:8.5px;font-weight:700;
+  letter-spacing:1.2px;color:rgba(190,205,255,.92);
+  background:rgba(150,165,250,.16);
+  border:1px solid rgba(170,185,255,.30);
+  padding:2px 8px;border-radius:10px;
+  margin-bottom:5px;
+}
+.reserve-card-name{
+  font-size:15px;font-weight:600;color:rgba(255,255,255,.96);
+  line-height:1.25;margin-bottom:3px;
+}
+.reserve-card-loc{
+  font-size:12px;color:rgba(190,200,230,.7);
+  display:flex;align-items:center;gap:4px;
+}
+.reserve-card-time{
+  display:flex;align-items:center;gap:8px;
+  margin-top:12px;padding-top:10px;
+  border-top:1px solid rgba(170,185,255,.16);
+  font-family:var(--mono);font-size:11px;
+  color:rgba(220,225,255,.85);letter-spacing:.4px;
+}
+.reserve-card-time .clock{font-size:14px}
+.reserve-card-time .when{font-size:13px;font-weight:700;color:rgba(255,255,255,.96)}
+.reserve-cta{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;margin-top:14px;
+  padding:14px 20px;border-radius:24px;
+  font-family:var(--sans);font-size:15px;font-weight:600;
+  color:rgba(232,238,255,.98);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(255,255,255,.42) 0%,rgba(255,255,255,.14) 45%,rgba(255,255,255,.02) 70%),
+    linear-gradient(148deg,rgba(120,135,235,.42) 0%,rgba(95,80,210,.32) 55%,rgba(70,55,180,.28) 100%);
+  border:1px solid rgba(170,185,255,.48);
+  backdrop-filter:blur(20px) saturate(1.6);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.42),
+    inset 0 -2px 8px rgba(40,30,120,.25),
+    0 8px 24px rgba(70,80,200,.46),
+    0 0 0 1px rgba(255,255,255,.06);
+  cursor:pointer;position:relative;overflow:hidden;
+  transition:transform .18s;
+}
+.reserve-cta::before{
+  content:'';position:absolute;top:4px;left:18%;
+  width:64%;height:34%;
+  background:linear-gradient(135deg,rgba(255,255,255,.55) 0%,transparent 100%);
+  border-radius:50%;transform:rotate(-6deg);
+  pointer-events:none;
+}
+.reserve-cta:active{transform:scale(.98)}
+/* Disabled state on the CTA — used while the reservation code is incomplete */
+.reserve-cta:disabled{
+  opacity:.42;cursor:not-allowed;
+  filter:saturate(.5);
+}
+.reserve-cta:disabled:active{transform:none}
+
+/* RESERVATION CODE ENTRY STEP — 6-cell pin-code-style input. */
+.reserve-step[hidden]{display:none !important}
+.reserve-code-prompt{
+  font-size:14px;color:rgba(190,200,220,.78);
+  text-align:center;margin:6px 0 18px;line-height:1.4;
+}
+.reserve-code-cells{
+  display:flex;justify-content:center;gap:10px;
+  margin-bottom:14px;
+}
+.rcode-cell{
+  width:44px;height:54px;border-radius:14px;
+  text-align:center;
+  font-family:var(--mono);font-size:22px;font-weight:700;
+  color:rgba(232,238,255,.98);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.10) 0%,rgba(140,160,250,.04) 55%,rgba(80,70,200,.02) 80%),
+    linear-gradient(148deg,rgba(20,22,42,.72) 0%,rgba(10,12,26,.84) 100%);
+  border:1px solid rgba(170,185,255,.32);
+  backdrop-filter:blur(14px) saturate(1.4);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.14),
+    0 3px 12px rgba(0,0,0,.42);
+  outline:none;
+  transition:border-color .18s, box-shadow .18s, transform .12s;
+  caret-color:rgba(170,185,255,.85);
+  -moz-appearance:textfield;
+}
+.rcode-cell::-webkit-outer-spin-button,
+.rcode-cell::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.rcode-cell:focus{
+  border-color:rgba(195,210,255,.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.30),
+    0 0 0 1px rgba(150,165,250,.50),
+    0 4px 18px rgba(110,120,240,.46);
+}
+.rcode-cell.filled{
+  border-color:rgba(170,185,255,.72);
+  background:
+    radial-gradient(ellipse at 30% 22%,rgba(190,205,255,.18) 0%,rgba(140,160,250,.06) 55%,rgba(80,70,200,.04) 80%),
+    linear-gradient(148deg,rgba(60,55,135,.45) 0%,rgba(35,32,72,.58) 100%);
+}
+/* Error shake when invalid code submitted */
+.reserve-code-cells.error .rcode-cell{
+  border-color:rgba(255,120,100,.72);
+  animation:rcodeShake .42s cubic-bezier(.36,.07,.19,.97) both;
+}
+@keyframes rcodeShake{
+  10%,90%{transform:translateX(-2px)}
+  20%,80%{transform:translateX(3px)}
+  30%,50%,70%{transform:translateX(-5px)}
+  40%,60%{transform:translateX(5px)}
+}
+.reserve-code-hint{
+  font-size:11.5px;color:rgba(170,185,255,.55);
+  text-align:center;margin-bottom:6px;
+  font-family:var(--mono);letter-spacing:.4px;
+}
+.reserve-code-hint.error{color:rgba(255,150,130,.92)}
+
+.reserve-empty{
+  margin-top:16px;font-size:13px;color:rgba(180,190,210,.55);
+  text-align:center;padding:18px 0;
+}
+</style>
+</head>
+<body>
+
+<video id="video" autoplay playsinline muted></video>
+
+<div id="permScreen">
+  <div class="perm-ring">🧭</div>
+  <div class="perm-title">Jemulpo AR Compass</div>
+  <div class="perm-tag">인천 개항장 문화축제</div>
+  <div class="perm-sub">Uses your camera and GPS to guide you through the festival with real-time AR navigation.</div>
+  <button class="perm-btn" onclick="startCamera()">Enable Camera & GPS</button>
+</div>
+
+<div id="arOverlay">
+  <div class="co tl"></div><div class="co tr"></div>
+  <div class="co bl"></div><div class="co br"></div>
+  <div class="scanline"></div>
+  <div class="fest">JEMULPO FESTIVAL · 인천</div>
+  <div class="live"><div class="ldot"></div>AR LIVE</div>
+</div>
+
+<div id="topHud">
+  <div class="hud-bar">
+    <div class="hud-arrow" id="hudArrow">↑</div>
+    <div class="hud-main">
+      <div class="hud-instruction" id="hudInstruction">Continue straight</div>
+      <div class="hud-dist" id="hudDist">— away</div>
+    </div>
+    <div class="hud-dest-chip">
+      <div class="hud-dest-icon" id="hudDestIcon"></div>
+      <div>
+        <div class="hud-dest-name" id="hudDestName">Chinatown</div>
+        <div class="hud-dest-sub" id="hudDestSub">인천 차이나타운</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOP BUTTON ROW: Reservation + Easy Path + View Path sitting next to each
+     other, horizontally centered above the direction HUD. -->
+<div id="topBtnRow">
+  <button class="reserve-btn" onclick="openReserveModal()">
+    <span class="rb-ico">🎟</span> Reservation
+  </button>
+  <button class="mode-btn active" id="btnPath" onclick="setView('path')">Easy Path</button>
+  <button class="mode-btn" id="btnMap" onclick="setView('map')">View Path</button>
+</div>
+<!-- Empty placeholders kept so JS that targets these IDs (showUI etc) still
+     works without throwing — they're hidden via CSS. -->
+<div id="modeBtns" hidden></div>
+<div id="reserveBtnFloat" hidden></div>
+
+<!-- RESERVATION MODAL -->
+<div id="reserveModal" onclick="if(event.target===this)closeReserveModal()">
+  <div class="reserve-sheet">
+    <div class="reserve-handle"></div>
+    <div class="reserve-head">
+      <div class="reserve-ttl" id="reserveTtl">Enter Reservation Code</div>
+      <button class="reserve-close" onclick="closeReserveModal()">✕</button>
+    </div>
+
+    <!-- STEP 1: 6-digit reservation code input. Any 6 digits accepted —
+         no real validation; this is purely a UX step. -->
+    <div id="reserveCodeStep" class="reserve-step">
+      <div class="reserve-code-prompt">Enter your 6-digit reservation code</div>
+      <div class="reserve-code-cells" id="reserveCodeCells">
+        <input class="rcode-cell" type="tel" inputmode="numeric" maxlength="1" data-i="0" />
+        <input class="rcode-cell" type="tel" inputmode="numeric" maxlength="1" data-i="1" />
+        <input class="rcode-cell" type="tel" inputmode="numeric" maxlength="1" data-i="2" />
+        <input class="rcode-cell" type="tel" inputmode="numeric" maxlength="1" data-i="3" />
+        <input class="rcode-cell" type="tel" inputmode="numeric" maxlength="1" data-i="4" />
+        <input class="rcode-cell" type="tel" inputmode="numeric" maxlength="1" data-i="5" />
+      </div>
+      <div class="reserve-code-hint" id="reserveCodeHint">Try any six numbers — for example 123456</div>
+      <button class="reserve-cta" id="reserveCodeSubmit" onclick="submitReserveCode()" disabled>
+        View Reservation
+      </button>
+    </div>
+
+    <!-- STEP 2: confirmed reservation card (shown once 6 digits entered). -->
+    <div id="reserveCardStep" class="reserve-step" hidden>
+      <div class="reserve-card">
+        <div class="reserve-card-row">
+          <div class="reserve-card-icon" id="reserveCardIcon"></div>
+          <div class="reserve-card-info">
+            <div class="reserve-card-tag">CONFIRMED</div>
+            <div class="reserve-card-name">Costume Experience</div>
+            <div class="reserve-card-loc">📍 Dress-up Hub · 의상 체험</div>
+          </div>
+        </div>
+        <div class="reserve-card-time">
+          <span class="clock">🕓</span>
+          <span>Today ·</span>
+          <span class="when">4:00 PM</span>
+        </div>
+      </div>
+      <button class="reserve-cta" onclick="reserveTakeMeThere()">
+        Take me there
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="zoomBtns">
+  <div class="zoom-btn" onclick="zoomView(1.25)" title="Zoom In">＋</div>
+  <div class="zoom-btn" onclick="zoomView(0.8)" title="Zoom Out">－</div>
+</div>
+
+<div id="nearbyAlert">📍 You are near your destination!</div>
+
+<div id="arPin">
+  <div class="pin-shell">
+    <div class="pin-pulse"></div>
+    <div class="pin-icon-inner" id="pinIcon"></div>
+  </div>
+  <div class="pin-shadow-el"></div>
+  <div class="pin-name" id="pinName">Chinatown</div>
+  <div class="pin-dist" id="pinDistLabel">—</div>
+</div>
+
+<div id="edgeArrow">
+  <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="25" cy="25" r="22" fill="rgba(8,10,22,.74)" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/>
+    <polygon points="25,10 33,30 25,24 17,30" fill="rgba(255,255,255,.85)"/>
+  </svg>
+</div>
+
+<div id="miniCompass">
+  <div class="mc-n">N</div>
+  <div class="mc-needle">
+    <div class="mc-n-up"></div>
+    <div class="mc-n-dn"></div>
+  </div>
+</div>
+
+<!-- HOME VIEW: vertical destination picker, replaces the old compass dial.
+     Header reads "Choose what's next" and the destinations stack as a
+     scrollable column of full-width tiles. Tapping a tile selects that
+     destination; the user can then tap Easy Path / View Path on the right. -->
+<div id="homeView">
+  <div class="home-head">
+    <div class="home-eyebrow">JEMULPO FESTIVAL · 인천</div>
+    <div class="home-ttl">Choose what’s next</div>
+    <div class="home-sub">Pick a destination.</div>
+  </div>
+  <div id="homeList"></div>
+</div>
+
+<div id="easyPathView">
+  <div id="easyPathStage">
+  <svg id="easyPathSvg" viewBox="0 0 390 844" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="pg" x1="0.5" y1="0" x2="0.5" y2="1">
+        <stop offset="0%" stop-color="rgba(232,48,26,0.0)"/>
+        <stop offset="35%" stop-color="rgba(232,48,26,0.65)"/>
+        <stop offset="100%" stop-color="rgba(232,48,26,0.9)"/>
+      </linearGradient>
+      <filter id="gf">
+        <feGaussianBlur stdDeviation="3.5" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <!-- Big destination pin: glass body gradient (radial highlight + warm tint) -->
+      <radialGradient id="pgPinGlass" cx="32%" cy="26%" r="75%">
+        <stop offset="0%"  stop-color="rgba(255,255,255,.78)"/>
+        <stop offset="35%" stop-color="rgba(255,180,160,.55)"/>
+        <stop offset="70%" stop-color="rgba(232,48,26,.55)"/>
+        <stop offset="100%" stop-color="rgba(180,20,8,.85)"/>
+      </radialGradient>
+      <!-- Pin outer glow halo -->
+      <filter id="pgPinGlow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="6" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- Ground path trapezoid (dynamic — points updated each frame) -->
+    <polygon id="pgRoad" points="158,540 232,540 305,844 85,844" fill="url(#pg)" opacity="0.88"/>
+
+    <!-- Centre highlight strip (dynamic) -->
+    <polygon id="pgCenterStrip" points="188,540 202,540 218,844 172,844" fill="rgba(255,130,100,0.18)"/>
+
+    <!-- Dashed centre line (animated — endpoints updated each frame) -->
+    <line id="pgCenterLine"
+          x1="195" y1="540" x2="195" y2="844"
+          stroke="rgba(255,110,80,0.5)" stroke-width="2.5"
+          stroke-dasharray="18,14">
+      <animate attributeName="stroke-dashoffset"
+               from="0" to="-64"
+               dur="0.9s" repeatCount="indefinite"/>
+    </line>
+
+    <!-- Upward chevron arrows (dynamic group, regenerated per frame) -->
+    <g id="pgArrows" filter="url(#gf)"></g>
+
+    <!-- BIG destination GROUND TARGET at end of road (dynamic — repositioned per frame).
+         This is the red halo/landing-pad on the ground; the actual pin (with the
+         destination icon + name + distance label) is the HTML #arPin element,
+         which is centered above this target in path view. -->
+    <g id="pgDestPin" transform="translate(195,410)">
+      <!-- Soft outer red glow halo (the wide red "bullseye" on the road) -->
+      <ellipse cx="0" cy="0" rx="78" ry="78" fill="rgba(232,48,26,0.34)" filter="url(#pgPinGlow)" opacity="0.92"/>
+      <!-- Animated pulse rings expanding outward -->
+      <circle cx="0" cy="0" r="40" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.8" opacity="0">
+        <animate attributeName="r"       values="34;78"   dur="2.4s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.7;0"   dur="2.4s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="0" cy="0" r="40" fill="none" stroke="rgba(255,140,110,0.55)" stroke-width="1.4" opacity="0">
+        <animate attributeName="r"       values="34;64"   dur="2.4s" begin="1.2s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.55;0"  dur="2.4s" begin="1.2s" repeatCount="indefinite"/>
+      </circle>
+      <!-- Inner ring + center dot (location marker on ground) -->
+      <circle cx="0" cy="0" r="18" fill="rgba(255,255,255,0.92)"/>
+      <circle cx="0" cy="0" r="9"  fill="rgba(232,48,26,1)"/>
+    </g>
+  </svg>
+  </div>
+</div>
+
+<div id="mapView">
+  <canvas id="mapCanvas"></canvas>
+  <svg id="routeSvg"></svg>
+  <div id="mapPins"></div>
+  <div id="mapUserDot">
+    <div id="hdgLine"></div>
+    <div class="udot"></div>
+  </div>
+  <div class="map-poi-label" style="left:72%;top:18%"><div class="poi-name">Incheon Port</div><div class="poi-sub">Open Port Area</div></div>
+  <div class="map-poi-label" style="left:55%;top:72%"><div class="poi-name">Incheon Station</div><div class="poi-sub">1.0km · 1.5km</div></div>
+  <div class="map-poi-label" style="left:30%;top:62%"><div class="poi-name">Jayu Park</div><div class="poi-sub">800m</div></div>
+  <div id="routeSheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-ttl" id="sheetTtl">Route Overview</div>
+    <div class="sheet-meta" id="sheetMeta">— · —</div>
+    <div class="sheet-arrive"></div>
+  </div>
+</div>
+
+<div id="sensorNote">Tap to enable compass sensor</div>
+<div id="picker"></div>
+
+<script>
+/* ══ SVG ICONS ══ */
+var ICO = {
+  /* bank (building icon) */
+  bank: `<svg width="226" height="223" viewBox="0 0 226 223" fill="none" xmlns="http://www.w3.org/2000/svg"><g filter="url(#bk0f0)"><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#262626" style="mix-blend-mode:color-dodge" shape-rendering="crispEdges"/><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#F5F5F5" fill-opacity="0.6" shape-rendering="crispEdges"/></g><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="black" fill-opacity="0.01"/><g filter="url(#bk0f2)"><path fill-rule="evenodd" clip-rule="evenodd" d="M169.457 153H57.5435C56.8689 153 56.222 152.721 55.745 152.225C55.268 151.729 55 151.056 55 150.354C55 149.652 55.268 148.979 55.745 148.483C56.222 147.987 56.8689 147.708 57.5435 147.708H169.457C170.131 147.708 170.778 147.987 171.255 148.483C171.732 148.979 172 149.652 172 150.354C172 151.056 171.732 151.729 171.255 152.225C170.778 152.721 170.131 153 169.457 153ZM93.1522 126.54C93.8267 126.54 94.4737 126.819 94.9507 127.315C95.4277 127.811 95.6957 128.484 95.6957 129.186C95.6957 129.888 95.4277 130.561 94.9507 131.057C94.4737 131.553 93.8267 131.832 93.1522 131.832H72.8043C72.1298 131.832 71.4828 131.553 71.0058 131.057C70.5288 130.561 70.2609 129.888 70.2609 129.186C70.2609 128.484 70.5288 127.811 71.0058 127.315C71.4828 126.819 72.1298 126.54 72.8043 126.54H75.3478V92.1414H72.8043C72.1298 92.1414 71.4828 91.8626 71.0058 91.3664C70.5288 90.8702 70.2609 90.1971 70.2609 89.4954C70.2609 88.7936 70.5288 88.1206 71.0058 87.6244C71.4828 87.1281 72.1298 86.8494 72.8043 86.8494H93.1522C93.8267 86.8494 94.4737 87.1281 94.9507 87.6244C95.4277 88.1206 95.6957 88.7936 95.6957 89.4954C95.6957 90.1971 95.4277 90.8702 94.9507 91.3664C94.4737 91.8626 93.8267 92.1414 93.1522 92.1414H90.6087V126.54H93.1522ZM85.5217 92.1414H80.4348V126.54H85.5217V92.1414ZM123.674 126.54C124.348 126.54 124.995 126.819 125.472 127.315C125.949 127.811 126.217 128.484 126.217 129.186C126.217 129.888 125.949 130.561 125.472 131.057C124.995 131.553 124.348 131.832 123.674 131.832H103.326C102.652 131.832 102.005 131.553 101.528 131.057C101.051 130.561 100.783 129.888 100.783 129.186C100.783 128.484 101.051 127.811 101.528 127.315C102.005 126.819 102.652 126.54 103.326 126.54H105.87V92.1414H103.326C102.652 92.1414 102.005 91.8626 101.528 91.3664C101.051 90.8702 100.783 90.1971 100.783 89.4954C100.783 88.7936 101.051 88.1206 101.528 87.6244C102.005 87.1281 102.652 86.8494 103.326 86.8494H123.674C124.348 86.8494 124.995 87.1281 125.472 87.6244C125.949 88.1206 126.217 88.7936 126.217 89.4954C126.217 90.1971 125.949 90.8702 125.472 91.3664C124.995 91.8626 124.348 92.1414 123.674 92.1414H121.13V126.54H123.674ZM116.043 92.1414H110.957V126.54H116.043V92.1414ZM164.37 139.77C164.37 140.472 164.102 141.145 163.625 141.641C163.148 142.137 162.501 142.416 161.826 142.416H65.1739C64.4993 142.416 63.8524 142.137 63.3754 141.641C62.8984 141.145 62.6304 140.472 62.6304 139.77C62.6304 139.068 62.8984 138.395 63.3754 137.899C63.8524 137.403 64.4993 137.124 65.1739 137.124H161.826C162.501 137.124 163.148 137.403 163.625 137.899C164.102 138.395 164.37 139.068 164.37 139.77ZM154.196 126.54C154.87 126.54 155.517 126.819 155.994 127.315C156.471 127.811 156.739 128.484 156.739 129.186C156.739 129.888 156.471 130.561 155.994 131.057C155.517 131.553 154.87 131.832 154.196 131.832H133.848C133.173 131.832 132.526 131.553 132.049 131.057C131.572 130.561 131.304 129.888 131.304 129.186C131.304 128.484 131.572 127.811 132.049 127.315C132.526 126.819 133.173 126.54 133.848 126.54H136.391V92.1414H133.848C133.173 92.1414 132.526 91.8626 132.049 91.3664C131.572 90.8702 131.304 90.1971 131.304 89.4954C131.304 88.7936 131.572 88.1206 132.049 87.6244C132.526 87.1281 133.173 86.8494 133.848 86.8494H154.196C154.87 86.8494 155.517 87.1281 155.994 87.6244C156.471 88.1206 156.739 88.7936 156.739 89.4954C156.739 90.1971 156.471 90.8702 155.994 91.3664C155.517 91.8626 154.87 92.1414 154.196 92.1414H151.652V126.54H154.196ZM146.565 92.1414H141.478V126.54H146.565V92.1414ZM60.087 76.2652L113.5 46L166.913 76.2652V81.5573H60.087V76.2652ZM155.572 76.2652L113.5 53.6364L71.2783 76.2652H155.572Z" fill="white"/></g><defs><filter id="bk0f0" x="0" y="0" width="226" height="223" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="8"/><feGaussianBlur stdDeviation="20"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.12 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter><filter id="bk0f2" x="41" y="36" width="145" height="135" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter></defs></svg>`,
+
+  /* costume (clothing icon) */
+  costume: `<svg width="226" height="223" viewBox="0 0 226 223" fill="none" xmlns="http://www.w3.org/2000/svg"><g filter="url(#cs0f0)"><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#262626" style="mix-blend-mode:color-dodge" shape-rendering="crispEdges"/><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#F5F5F5" fill-opacity="0.6" shape-rendering="crispEdges"/></g><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="black" fill-opacity="0.01"/><g filter="url(#cs0f1)"><path d="M167.018 85.93C166.97 84.5271 166.997 83.3772 166.9 82.3954C166.567 79.049 165.739 77.1495 163.737 75.1365L144.079 55.3766C143.384 54.6782 142.437 54.3065 141.509 54.307H135.755L129.565 48.0718C128.835 47.3368 127.828 46.9479 126.796 47.0056C126.789 47.0058 126.783 47.0074 126.776 47.0078H98.1506C98.1441 47.0074 98.1376 47.0061 98.1311 47.0056C97.1008 46.9481 96.0921 47.3366 95.3622 48.0718L89.1719 54.3072H83.4176C82.4919 54.3067 81.5434 54.6777 80.8483 55.3769L61.1904 75.1365C59.1329 77.2043 58 79.9539 58 82.8785V123.651C58 126.816 58.9635 129.372 60.8633 131.246C64.0191 134.358 68.9407 134.832 74.7492 134.832C76.3399 134.832 77.9753 134.819 79.7852 134.786V147.982C79.7852 154.019 84.6716 158.931 90.6778 158.931H134.249C140.255 158.931 145.141 154.019 145.141 147.982V134.6H156.034C162.04 134.6 167.145 129.688 167.145 123.651C167.145 102.292 167.221 91.854 167.018 85.93ZM119.434 54.2827L112.463 63.0645L105.493 54.2827H119.434ZM83.4162 76.2053C81.411 76.2053 79.7852 77.8394 79.7852 79.8548C79.7852 85.1969 79.7852 82.339 79.7852 85.6425L78.7217 84.5734C77.3039 83.1481 75.0048 83.1481 73.5869 84.5734C72.1689 85.9988 72.1689 88.3096 73.5869 89.7347L79.7852 95.9651C79.7852 97.1972 79.7852 126.107 79.7852 127.558C74.0369 127.661 67.7623 127.824 65.9493 126.036C65.7792 125.868 65.2616 125.357 65.2616 123.651V82.8783C65.2616 81.9037 65.6392 80.9871 66.3249 80.2978L84.92 61.5823H90.6778C91.6422 61.5823 92.567 61.2211 93.2482 60.5351L97.6341 56.1173L107.814 68.907L96.1952 83.5046H87.0475V79.8548C87.0473 77.8392 85.4215 76.2053 83.4162 76.2053ZM137.88 147.982C137.88 149.995 136.251 151.632 134.249 151.632H90.6778C88.6758 151.632 87.047 149.995 87.047 147.982V119.977H137.88V147.982ZM137.88 98.1034H105.202C103.196 98.1034 101.571 99.7375 101.571 101.753C101.571 103.769 103.197 105.378 105.202 105.378H137.88V112.702H87.047V105.378H90.6778C92.6831 105.378 94.3089 103.769 94.3089 101.753C94.3089 99.7375 92.6831 98.1036 90.6778 98.1036H87.047V90.7799H137.88V98.1034ZM159.665 123.651C159.665 125.663 158.036 127.301 156.034 127.301H145.142C145.142 126.068 145.142 97.3491 145.142 95.9653L151.34 89.735C152.758 88.3096 152.758 85.9988 151.34 84.5737C149.922 83.1483 147.623 83.1483 146.205 84.5737L145.142 85.6427C145.142 82.3051 145.142 85.2466 145.142 79.8551C145.142 77.8394 143.516 76.2053 141.511 76.2053C139.506 76.2053 137.88 77.8394 137.88 79.8551V83.5046H105.494L115.255 71.2405C115.257 71.239 115.258 71.2377 115.259 71.2361L127.293 56.1169L131.678 60.5347C132.36 61.2209 133.284 61.5818 134.249 61.5818H140.007L158.602 80.2973C159.26 80.9586 159.457 81.1814 159.65 83.121C159.696 83.5855 159.665 100.751 159.665 123.651Z" fill="white" stroke="white" stroke-width="0.306641"/></g><defs><filter id="cs0f0" x="0" y="0" width="226" height="223" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="8"/><feGaussianBlur stdDeviation="20"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.12 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_cs0_0"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_cs0_0" result="shape"/></filter><filter id="cs0f1" x="43.1467" y="36.1467" width="138.866" height="141.638" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.35"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_cs0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_cs0_1" result="shape"/></filter></defs></svg>`,
+
+  /* foodmarket (food/market icon - new) */
+  foodmarket: `<svg width="226" height="223" viewBox="0 0 226 223" fill="none" xmlns="http://www.w3.org/2000/svg"> <g filter="url(#fm0f0)"> <path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#262626" style="mix-blend-mode:color-dodge" shape-rendering="crispEdges"/> <path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#F5F5F5" fill-opacity="0.6" shape-rendering="crispEdges"/> </g> <path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="black" fill-opacity="0.01"/> <g filter="url(#fm0f2)"> <path d="M135.594 42.9961C137.587 42.9961 139.498 43.6074 140.907 44.6953C142.316 45.7832 143.108 47.2588 143.108 48.7979V153.154C143.108 153.668 142.844 154.161 142.374 154.524C141.904 154.887 141.266 155.091 140.601 155.091H130.589C129.924 155.091 129.286 154.887 128.816 154.524C128.346 154.161 128.082 153.668 128.082 153.154V48.7979C128.082 47.2588 128.874 45.7832 130.283 44.6953C131.692 43.6075 133.602 42.9962 135.594 42.9961ZM133.095 151.218H138.093V116.44H133.095V151.218ZM135.594 46.8691C134.932 46.8692 134.295 47.0728 133.827 47.4346C133.359 47.7963 133.095 48.2869 133.095 48.7979V112.567H138.093V48.7979C138.093 48.2868 137.831 47.7964 137.362 47.4346C136.893 47.0728 136.258 46.8691 135.594 46.8691Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M155.619 42.9961C157.611 42.9961 159.522 43.6074 160.931 44.6953C162.34 45.7832 163.133 47.2588 163.133 48.7979V153.154C163.133 153.668 162.868 154.161 162.398 154.524C161.928 154.887 161.29 155.091 160.626 155.091H150.613C149.948 155.091 149.311 154.887 148.841 154.524C148.37 154.161 148.106 153.668 148.106 153.154V48.7979C148.106 47.2588 148.898 45.7832 150.307 44.6953C151.716 43.6075 153.627 42.9962 155.619 42.9961ZM153.12 151.218H158.118V116.44H153.12V151.218ZM155.619 46.8691C154.956 46.8697 154.321 47.0729 153.852 47.4346C153.384 47.7963 153.121 48.2869 153.12 48.7979V112.567H158.118V48.7979C158.117 48.2869 157.855 47.7963 157.387 47.4346C156.918 47.0729 156.282 46.8696 155.619 46.8691Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M90.5396 128.028C91.2042 128.028 91.8419 128.231 92.3121 128.594C92.7823 128.957 93.0465 129.45 93.0465 129.964V133.829C93.0464 134.343 92.7822 134.836 92.3121 135.199C91.8419 135.562 91.2043 135.766 90.5396 135.766C89.8751 135.766 89.2373 135.562 88.7672 135.199C88.2972 134.836 88.0329 134.343 88.0328 133.829V129.964C88.0328 129.45 88.297 128.957 88.7672 128.594C89.2373 128.231 89.8751 128.028 90.5396 128.028Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M105.551 131.913C106.208 131.917 106.838 132.121 107.304 132.48C107.769 132.839 108.033 133.326 108.038 133.835C108.043 134.344 107.789 134.834 107.331 135.199L102.324 139.064C101.852 139.418 101.218 139.614 100.56 139.61C99.9024 139.606 99.272 139.403 98.8065 139.043C98.3409 138.684 98.0771 138.197 98.0721 137.688C98.0672 137.179 98.3218 136.689 98.7801 136.325L103.786 132.459C104.258 132.105 104.893 131.91 105.551 131.913Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M75.5296 131.914C76.1874 131.91 76.8209 132.106 77.2933 132.46L82.2992 136.325C82.5387 136.503 82.7302 136.717 82.8617 136.954C82.9931 137.19 83.0619 137.444 83.0648 137.702C83.0676 137.959 83.0044 138.214 82.8783 138.452C82.7521 138.69 82.5658 138.906 82.3304 139.087C82.095 139.269 81.8152 139.413 81.5072 139.51C81.1992 139.608 80.8692 139.657 80.5365 139.655C80.2037 139.653 79.8745 139.599 79.5687 139.498C79.2631 139.396 78.9864 139.249 78.7552 139.064L73.7494 135.199C73.291 134.834 73.0364 134.344 73.0414 133.835C73.0464 133.327 73.3102 132.839 73.7757 132.48C74.2412 132.121 74.8717 131.917 75.5296 131.914Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M90.5396 104.837C91.2042 104.837 91.8419 105.041 92.3121 105.404C92.7823 105.767 93.0465 106.26 93.0465 106.774V110.639C93.0464 111.153 92.7822 111.645 92.3121 112.008C91.8419 112.371 91.2043 112.576 90.5396 112.576C89.8751 112.576 89.2373 112.371 88.7672 112.008C88.2972 111.645 88.0329 111.153 88.0328 110.639V106.774C88.0328 106.26 88.297 105.767 88.7672 105.404C89.2373 105.041 89.8751 104.837 90.5396 104.837Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M105.551 108.723C106.208 108.727 106.838 108.93 107.304 109.29C107.769 109.649 108.033 110.136 108.038 110.645C108.043 111.154 107.789 111.643 107.331 112.008L102.324 115.874C101.852 116.227 101.218 116.423 100.56 116.419C99.9024 116.416 99.272 116.212 98.8065 115.853C98.3409 115.494 98.0771 115.006 98.0721 114.498C98.0672 113.989 98.3218 113.499 98.7801 113.134L103.786 109.269C104.258 108.915 104.893 108.719 105.551 108.723Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M75.5296 108.723C76.1874 108.719 76.8209 108.915 77.2933 109.269L82.2992 113.134C82.5387 113.313 82.7302 113.527 82.8617 113.763C82.9931 113.999 83.0619 114.254 83.0648 114.511C83.0676 114.768 83.0044 115.023 82.8783 115.261C82.7521 115.499 82.5658 115.715 82.3304 115.897C82.095 116.079 81.8152 116.223 81.5072 116.32C81.1992 116.417 80.8692 116.467 80.5365 116.464C80.2037 116.462 79.8745 116.409 79.5687 116.307C79.2631 116.206 78.9864 116.058 78.7552 115.874L73.7494 112.008C73.291 111.643 73.0364 111.154 73.0414 110.645C73.0464 110.136 73.3102 109.649 73.7757 109.29C74.2412 108.93 74.8717 108.727 75.5296 108.723Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M90.5396 81.6468C91.2042 81.6468 91.8419 81.8503 92.3121 82.2132C92.7823 82.5763 93.0465 83.0694 93.0465 83.5833V87.4486C93.0464 87.9624 92.7822 88.4547 92.3121 88.8177C91.8419 89.1807 91.2043 89.3851 90.5396 89.3851C89.8751 89.3851 89.2373 89.1807 88.7672 88.8177C88.2972 88.4548 88.0329 87.9624 88.0328 87.4486V83.5833C88.0328 83.0694 88.297 82.5763 88.7672 82.2132C89.2373 81.8502 89.8751 81.6468 90.5396 81.6468Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M105.549 85.5356C106.206 85.5401 106.835 85.7434 107.299 86.1021C107.764 86.461 108.029 86.9474 108.035 87.4556C108.04 87.9635 107.787 88.4528 107.331 88.8179L102.324 92.6831C102.093 92.8679 101.816 93.0153 101.51 93.1167C101.205 93.2181 100.875 93.2717 100.543 93.2739C100.21 93.2761 99.8798 93.2267 99.5719 93.1294C99.264 93.0321 98.984 92.8882 98.7487 92.7065C98.5134 92.5248 98.3269 92.3088 98.2008 92.0708C98.0748 91.8329 98.0115 91.5779 98.0143 91.3208C98.0172 91.0635 98.0869 90.8091 98.2184 90.5728C98.3499 90.3364 98.5404 90.1224 98.7799 89.9438L103.786 86.0786C104.259 85.726 104.892 85.5312 105.549 85.5356Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M75.5296 85.5327C76.1874 85.5289 76.8209 85.7249 77.2933 86.0786L82.2992 89.9438C82.5387 90.1224 82.7302 90.3364 82.8617 90.5728C82.9931 90.809 83.0619 91.0636 83.0648 91.3208C83.0676 91.578 83.0044 91.8329 82.8783 92.0708C82.7521 92.3088 82.5658 92.5248 82.3304 92.7065C82.095 92.8883 81.8152 93.0321 81.5072 93.1294C81.1992 93.2267 80.8692 93.2762 80.5365 93.2739C80.2037 93.2717 79.8745 93.2181 79.5687 93.1167C79.2631 93.0153 78.9864 92.8679 78.7552 92.6831L73.7494 88.8179C73.291 88.453 73.0364 87.9634 73.0414 87.4546C73.0464 86.9457 73.3102 86.4586 73.7757 86.0991C74.2412 85.7397 74.8717 85.5366 75.5296 85.5327Z" fill="white" stroke="white" stroke-width="0.008"/> <path d="M90.54 73.9167C99.1708 73.9167 107.449 76.564 113.552 81.276C119.655 85.9881 123.084 92.3793 123.084 99.0436C123.084 99.5575 122.819 100.05 122.349 100.413C121.878 100.776 121.241 100.98 120.576 100.98H107.819C112.483 103.234 116.329 106.365 118.999 110.08C121.672 113.799 123.078 117.981 123.084 122.234C123.084 122.748 122.819 123.24 122.349 123.603C121.878 123.966 121.241 124.171 120.576 124.171H107.819C112.483 126.425 116.329 129.555 118.999 133.27C121.672 136.989 123.078 141.171 123.084 145.424C123.084 145.938 122.819 146.431 122.349 146.794C121.878 147.157 121.241 147.361 120.576 147.361H105.559C104.32 147.386 103.122 147.707 102.131 148.281C101.14 148.855 100.404 149.652 100.027 150.563V150.564C99.1462 151.925 97.7918 153.068 96.1162 153.868C94.4406 154.667 92.5098 155.091 90.54 155.091C88.5702 155.091 86.6386 154.667 84.9629 153.868C83.2874 153.068 81.9328 151.925 81.0518 150.564V150.563C80.6746 149.653 79.9392 148.855 78.9482 148.281C77.9573 147.707 76.7598 147.386 75.5215 147.361H60.5029C59.8384 147.361 59.2006 147.157 58.7305 146.794C58.2605 146.431 57.9961 145.938 57.9961 145.424C58.0022 141.171 59.4075 136.989 62.0801 133.27C64.7499 129.555 68.597 126.425 73.2607 124.171H60.5029C59.8384 124.171 59.2006 123.966 58.7305 123.603C58.2605 123.24 57.9961 122.748 57.9961 122.234C58.0022 117.981 59.4075 113.799 62.0801 110.08C64.7499 106.365 68.597 103.234 73.2607 100.98H60.5029C59.8384 100.98 59.2006 100.776 58.7305 100.413C58.2605 100.05 57.9961 99.5574 57.9961 99.0436C57.9961 92.3792 61.4252 85.9881 67.5283 81.276C73.6315 76.564 81.9092 73.9167 90.54 73.9167ZM90.5449 124.302C77.8309 124.3 65.1167 130.692 63.123 143.488H75.5215C77.4926 143.483 79.4266 143.905 81.1035 144.705C82.7801 145.505 84.1329 146.652 85.0088 148.015L85.0098 148.016C85.3608 148.938 86.0891 149.748 87.0859 150.324C88.0828 150.9 89.2948 151.212 90.54 151.212C91.7853 151.212 92.9973 150.9 93.9941 150.324C94.991 149.748 95.7194 148.938 96.0703 148.016V148.015L96.2402 147.762C97.1168 146.51 98.4044 145.455 99.9766 144.705C101.653 143.905 103.587 143.483 105.559 143.488H117.956C115.97 130.703 103.259 124.305 90.5449 124.302ZM90.5449 101.112C77.8309 101.109 65.1167 107.502 63.123 120.298H75.5215C77.4034 120.302 79.2503 120.691 80.873 121.427C87.1751 119.949 93.904 119.95 100.206 121.428C101.829 120.692 103.676 120.302 105.559 120.298H117.956C115.97 107.513 103.259 101.115 90.5449 101.112ZM90.5439 77.903C77.8223 77.9007 65.1008 84.3004 63.123 97.1071H75.5215C77.4034 97.1114 79.2503 97.501 80.873 98.237C87.1751 96.759 93.904 96.76 100.206 98.2379C101.829 97.5017 103.676 97.1114 105.559 97.1071H117.956C115.985 84.3099 103.266 77.9054 90.5439 77.903Z" fill="white" stroke="white" stroke-width="0.008"/> </g> <defs> <filter id="fm0f0" x="0" y="0" width="226" height="223" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"> <feFlood flood-opacity="0" result="BackgroundImageFix"/> <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/> <feOffset dy="8"/> <feGaussianBlur stdDeviation="20"/> <feComposite in2="hardAlpha" operator="out"/> <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.12 0"/> <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/> <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/> </filter> <filter id="fm0f2" x="43.992" y="32.992" width="133.145" height="140.103" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"> <feFlood flood-opacity="0" result="BackgroundImageFix"/> <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/> <feOffset dy="4"/> <feGaussianBlur stdDeviation="7"/> <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/> <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/> <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/> </filter> </defs> </svg>`,
+
+  /* chinatown (lantern icon) */
+  chinatown: `<svg width="226" height="223" viewBox="0 0 226 223" fill="none" xmlns="http://www.w3.org/2000/svg"><g filter="url(#ct0f0)"><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#262626" style="mix-blend-mode:color-dodge" shape-rendering="crispEdges"/><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#F5F5F5" fill-opacity="0.6" shape-rendering="crispEdges"/></g><path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="black" fill-opacity="0.01"/><g filter="url(#ct0f2)"><path d="M153.578 99.3728H152.365L134.461 75.0941V64.9861C134.461 63.7647 133.376 62.7744 132.038 62.7744H129.767C125.525 60.5449 115.423 54.0941 115.423 48.6619V34.2116C115.423 32.9902 114.338 32 113 32C111.662 32 110.578 32.9902 110.578 34.2116V48.6619C110.578 51.3076 108.044 54.6864 103.445 58.1753C100.454 60.4436 97.4143 62.1398 96.2258 62.7742H93.9623C92.6244 62.7742 91.5397 63.7644 91.5397 64.9858V75.0938L73.635 99.3726H72.4226C71.0847 99.3726 70 100.363 70 101.584C70 102.806 71.0847 103.796 72.4226 103.796H73.635L91.5397 128.075V138.183C91.5397 139.404 92.6244 140.394 93.9623 140.394H96.3644V162.788C96.3644 164.009 97.449 164.999 98.7869 164.999C100.125 164.999 101.21 164.009 101.21 162.788V140.395H105.84V162.788C105.84 164.01 106.924 165 108.262 165C109.6 165 110.685 164.01 110.685 162.788V140.395H115.315V162.788C115.315 164.01 116.399 165 117.737 165C119.075 165 120.16 164.01 120.16 162.788V140.395H124.79V162.788C124.79 164.01 125.875 165 127.213 165C128.551 165 129.635 164.01 129.635 162.788V140.395H132.038C133.376 140.395 134.46 139.405 134.46 138.183V128.075L152.365 103.797H153.577C154.915 103.797 156 102.806 156 101.585C156 100.364 154.916 99.3728 153.578 99.3728ZM115.423 58.082C116.584 59.2525 117.946 60.4334 119.52 61.6237C120.051 62.0255 120.582 62.4092 121.104 62.7742H115.423V58.082ZM106.48 61.6239C108.054 60.4337 109.416 59.2525 110.577 58.0823V62.7744H104.896C105.418 62.4097 105.949 62.0258 106.48 61.6239ZM96.3848 67.1977H129.615V73.5573H96.3848V67.1977ZM98.5138 77.9809H127.487L113 97.6243L98.5138 77.9809ZM127.487 125.189H98.5138L113 105.545L127.487 125.189ZM93.9623 79.7296L108.449 99.3728H79.4763L93.9623 79.7296ZM93.962 123.44L79.4755 103.797H108.448L93.962 123.44ZM129.615 135.971H96.3848V129.612H129.615V135.971ZM132.038 123.44L117.552 103.797H146.524L132.038 123.44ZM117.552 99.3728L132.038 79.7296L146.525 99.3728H117.552Z" fill="white"/></g><defs><filter id="ct0f0" x="0" y="0" width="226" height="223" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="8"/><feGaussianBlur stdDeviation="20"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.12 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter><filter id="ct0f2" x="54.1" y="21.1" width="117.8" height="164.8" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="5"/><feGaussianBlur stdDeviation="7.95"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter></defs></svg>`,
+
+  /* performance (mask icon) */
+  performance: `<svg width="226" height="223" viewBox="0 0 226 223" fill="none" xmlns="http://www.w3.org/2000/svg"> <g filter="url(#pf0f0)"> <path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#262626" style="mix-blend-mode:color-dodge" shape-rendering="crispEdges"/> <path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="#F5F5F5" fill-opacity="0.6" shape-rendering="crispEdges"/> </g> <path d="M40 86.4C40 67.3582 40 57.8373 43.7058 50.5643C46.9655 44.1668 52.1668 38.9655 58.5643 35.7058C65.8373 32 75.3582 32 94.4 32H131.6C150.642 32 160.163 32 167.436 35.7058C173.833 38.9655 179.035 44.1668 182.294 50.5643C186 57.8373 186 67.3582 186 86.4V120.6C186 139.642 186 149.163 182.294 156.436C179.035 162.833 173.833 168.035 167.436 171.294C160.163 175 150.642 175 131.6 175H94.4C75.3582 175 65.8373 175 58.5643 171.294C52.1668 168.035 46.9655 162.833 43.7058 156.436C40 149.163 40 139.642 40 120.6V86.4Z" fill="black" fill-opacity="0.01"/> <g filter="url(#pf0f2)"><path d="M113.064 80.1324C112.907 79.5391 112.527 79.0408 112.013 78.756C108.278 76.6854 104.129 76.1721 100.331 77.3104C96.5323 78.4492 93.2454 81.1916 91.0756 85.032C90.7773 85.5604 90.6968 86.1964 90.854 86.79C91.011 87.3833 91.3916 87.8816 91.9056 88.1664C94.3401 89.5164 96.9512 90.2043 99.5256 90.2043C100.9 90.2043 102.265 90.0083 103.587 89.612C107.386 88.4732 110.673 85.7308 112.843 81.8905C113.141 81.362 113.222 80.726 113.064 80.1324ZM102.448 85.3086C100.396 85.9235 98.2524 85.8835 96.1436 85.2046C97.6088 83.4542 99.4176 82.2297 101.47 81.6141C103.523 80.9984 105.666 81.0387 107.775 81.718C106.31 83.4687 104.501 84.6932 102.448 85.3086Z" fill="white"/></g> <g filter="url(#pf0f3)"><path d="M85.0991 85.0325C82.9293 81.1919 79.6424 78.4497 75.8435 77.3109C72.0455 76.1727 67.8966 76.6859 64.1615 78.7566C63.6478 79.0416 63.2675 79.5396 63.1105 80.133C62.953 80.7263 63.0337 81.3625 63.3321 81.891C65.5018 85.7318 68.7889 88.474 72.5876 89.6125C73.9098 90.0088 75.2742 90.2048 76.6491 90.2048C79.224 90.2048 81.8346 89.5169 84.2691 88.1669C84.7831 87.8819 85.1634 87.3841 85.3207 86.7905C85.4782 86.1969 85.3974 85.5609 85.0991 85.0325ZM73.7266 85.3084C71.674 84.6935 69.8653 83.4687 68.3998 81.7178C70.5086 81.0385 72.652 80.9981 74.7045 81.6138C76.7571 82.229 78.5659 83.4537 80.0313 85.2044C77.9227 85.8837 75.7794 85.9238 73.7266 85.3084Z" fill="white"/></g> <g filter="url(#pf0f4)"><path d="M134.398 99.444C133.371 95.0975 130.975 91.4572 127.652 89.1923C125.974 88.0487 124.138 87.2844 122.175 86.9089V63.776C122.175 61.3239 121.122 59.0682 119.287 57.587C117.446 56.1019 115.113 55.63 112.884 56.2954C104.843 58.6936 96.537 59.9154 88.1979 59.926C88.161 59.926 88.1247 59.926 88.0876 59.926C79.7115 59.926 71.3678 58.7043 63.2884 56.2946C61.0617 55.6305 58.7287 56.1011 56.8882 57.586C55.053 59.0672 54 61.3232 54 63.7757V99.9286C54 122.677 68.4572 141.185 86.2278 141.185H89.9466C107.549 141.185 121.898 123.026 122.168 100.573C124.405 101.847 126.936 102.505 129.561 102.505C130.613 102.505 131.68 102.399 132.748 102.186C133.317 102.073 133.817 101.714 134.13 101.195C134.442 100.676 134.54 100.042 134.398 99.444ZM117.974 96.1131C117.974 96.1262 117.974 96.1389 117.974 96.1521V99.9288C117.974 120.212 105.401 136.714 89.9469 136.714H86.228C70.7741 136.714 58.2011 120.212 58.2011 99.9288V63.7757C58.2011 62.7346 58.6479 61.7768 59.4266 61.1487C59.977 60.7047 60.6314 60.4737 61.3009 60.4737C61.585 60.4737 61.8719 60.5156 62.1545 60.5995C70.6404 63.1304 79.3984 64.3962 88.2027 64.3965C96.9233 64.3851 105.609 63.1081 114.018 60.6C114.969 60.3168 115.964 60.5166 116.748 61.1497C117.527 61.7778 117.973 62.7351 117.973 63.7762V96.1131H117.974ZM123.441 96.1901C122.996 95.8866 122.574 95.5448 122.175 95.1759V91.4823C123.317 91.7881 124.392 92.2803 125.386 92.9576C127.182 94.1811 128.578 95.913 129.502 98.041C127.299 98.0384 125.237 97.4136 123.441 96.1901Z" fill="white"/></g> <g filter="url(#pf0f5)"><path d="M99.0809 113.167H77.094C75.9335 113.167 74.9933 114.168 74.9933 115.403C74.9933 122.671 80.5502 128.585 87.3808 128.585H88.7945C95.6251 128.585 101.182 122.671 101.182 115.403C101.182 114.168 100.241 113.167 99.0809 113.167ZM88.7943 124.114H87.3806C83.5929 124.114 80.3975 121.362 79.4677 117.638H96.7069C95.7771 121.362 92.582 124.114 88.7943 124.114Z" fill="white"/></g> <g filter="url(#pf0f6)"><path d="M90.6081 102.288H85.5665C84.4064 102.288 83.4659 103.289 83.4659 104.523C83.4659 105.758 84.4061 106.759 85.5665 106.759H90.6081C91.7685 106.759 92.7088 105.758 92.7088 104.523C92.7088 103.289 91.7685 102.288 90.6081 102.288Z" fill="white"/></g> <g filter="url(#pf0f7)"><path d="M161.864 101.765C158.857 98.6287 155.027 96.854 151.082 96.768C147.13 96.6833 143.243 98.2895 140.117 101.293C139.687 101.706 139.436 102.29 139.425 102.907C139.412 103.523 139.64 104.118 140.055 104.549C143.062 107.686 146.892 109.46 150.837 109.546C150.937 109.548 151.036 109.549 151.137 109.549C154.979 109.549 158.756 107.949 161.802 105.022C162.232 104.608 162.482 104.024 162.494 103.408C162.506 102.791 162.278 102.197 161.864 101.765ZM150.923 105.075C148.791 105.029 146.751 104.328 144.919 103.025C146.798 101.804 148.872 101.193 150.996 101.238C153.128 101.284 155.168 101.986 157 103.288C155.119 104.51 153.042 105.12 150.923 105.075Z" fill="white"/></g> <g filter="url(#pf0f8)"><path d="M174.607 84.1559C173.251 82.1648 171.147 80.9923 168.834 80.9388C160.484 80.7456 152.204 79.3449 144.222 76.7752C139.145 75.1406 134.168 73.0205 129.429 70.4744C128.393 69.9183 127.13 70.3603 126.607 71.4621C126.084 72.5641 126.5 73.9085 127.535 74.4651C132.491 77.1281 137.696 79.3451 143.005 81.0544C151.352 83.7415 160.011 85.2064 168.742 85.4083C169.73 85.4314 170.628 85.9309 171.205 86.7788C171.778 87.6209 171.944 88.6748 171.66 89.6708L161.783 124.262C156.242 143.67 139.703 155.569 124.918 150.788L121.36 149.637C116.578 148.091 112.361 144.895 109.165 140.395C108.466 139.41 107.148 139.215 106.223 139.959C105.297 140.703 105.114 142.105 105.813 143.09C109.547 148.349 114.502 152.092 120.139 153.915L123.697 155.066C126.301 155.907 128.948 156.31 131.588 156.31C146.187 156.31 160.54 143.995 165.803 125.561L175.68 90.9701C176.349 88.6246 175.959 86.1406 174.607 84.1559Z" fill="white"/></g> <g filter="url(#pf0f9)"><path d="M137.574 133.911C136.015 130.805 133.413 128.53 130.248 127.507L128.895 127.069C125.729 126.045 122.378 126.396 119.46 128.054C116.541 129.712 114.404 132.481 113.442 135.85C113.105 137.032 113.731 138.28 114.841 138.639L135.878 145.441C136.973 145.794 138.166 145.117 138.499 143.952C139.461 140.583 139.132 137.017 137.574 133.911ZM134.831 140.43L118.331 135.095C119.082 133.8 120.144 132.733 121.439 131.998C123.368 130.902 125.581 130.671 127.674 131.347L129.026 131.785C131.119 132.461 132.838 133.964 133.868 136.016C134.559 137.394 134.884 138.909 134.831 140.43Z" fill="white"/></g> <g filter="url(#pf0fA)"><path d="M134.956 117.658L130.132 116.099C129.02 115.74 127.848 116.406 127.511 117.588C127.174 118.769 127.8 120.018 128.91 120.377L133.734 121.936C133.938 122.002 134.143 122.033 134.346 122.033C135.246 122.033 136.079 121.412 136.355 120.447C136.692 119.266 136.066 118.017 134.956 117.658Z" fill="white"/></g> <defs> <filter id="pf0f0" x="0" y="0" width="226" height="223" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="8"/><feGaussianBlur stdDeviation="20"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.12 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f2" x="75.7753" y="65.7181" width="52.3678" height="43.4862" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f3" x="48.0316" y="65.7186" width="52.3679" height="43.4862" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f4" x="39" y="45" width="110.462" height="115.185" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f5" x="59.9933" y="102.167" width="56.1888" height="45.4179" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f6" x="68.4659" y="91.2878" width="39.2429" height="34.471" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f7" x="124.424" y="85.7648" width="53.0706" height="42.7845" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f8" x="90.3883" y="59.2341" width="100.612" height="116.076" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0f9" x="98.3506" y="115.494" width="55.6891" height="49.041" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> <filter id="pf0fA" x="112.42" y="105.001" width="39.0262" height="36.032" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/><feOffset dy="4"/><feGaussianBlur stdDeviation="7.5"/><feComposite in2="hardAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.332692 0 0 0 0 0.332692 0 0 0 0.52 0"/><feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/><feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/></filter> </defs> </svg>`
+};
+
+/* ══ DESTINATIONS ══ */
+var DESTS = [
+  {id:0, name:'Chinatown',  nameKo:'차이나타운', lat:37.4760, lng:126.6174, eta:4,  icon:ICO.chinatown,   emoji:'🏮', threshold:200},
+  {id:1, name:'Performance',nameKo:'공연',       lat:37.4748, lng:126.6182, eta:6,  icon:ICO.performance, emoji:'🎭', threshold:200},
+  {id:2, name:'Costume',    nameKo:'의상 체험',  lat:37.4752, lng:126.6163, eta:1,  icon:ICO.costume,     emoji:'👘', threshold:150},
+  {id:3, name:'The Bank',   nameKo:'제1은행',    lat:37.4758, lng:126.6168, eta:3,  icon:ICO.bank,        emoji:'🏛', threshold:200},
+  {id:4, name:'Food Market',nameKo:'푸드마켓',   lat:37.4750, lng:126.6175, eta:2,  icon:ICO.foodmarket,  emoji:'🍜', threshold:200}
+];
+
+var VERY_NEAR = 80;
+var PIN_FOV = 28;
+
+/* ══ LANTERN QUEST ══
+   Virtual target used by the "Find a lantern" mission. Placed slightly west
+   of the user so the compass needle points roughly to the left when the
+   user faces north — matches the lantern pin's on-screen position. */
+var LANTERN_QUEST = {
+  name: 'Lantern',
+  lat: 37.4755,        /* same lat as user (default) */
+  lng: 126.6160        /* west of user → bearing ≈ 270° */
+};
+
+var st = {
+  view: 'home',
+  sel: 0,
+  curAngle: 0, targetBearing: 0, deviceHeading: 0,
+  devicePitch: 0,            /* beta tilt: 0 = flat, ~70 = upright phone */
+  userLat: 37.4755, userLng: 126.6170,
+  animId: null, swayId: null,
+  gpsReady: false,
+  mapScale: 1,
+  uiScale: 1,
+  /* AR path smoothed values (eased toward live targets each frame) */
+  pathRelTarget: 0, pathRel: 0,        /* relative angle to destination, deg, [-180,180] */
+  pathPitchTarget: 0, pathPitch: 0,    /* pitch deviation from neutral, deg */
+  pathRafId: null,
+  /* Lantern quest mode — when true, compass guides toward LANTERN_QUEST */
+  questActive: false
+};
+
+/* ══ MATH ══ */
+function hav(a,b,c,d){var R=6371000,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+function brng(a,b,c,d){var r=Math.PI/180,dN=(d-b)*r;return((Math.atan2(Math.sin(dN)*Math.cos(c*r),Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos(dN))*180/Math.PI)+360)%360}
+function dlab(deg){var d=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];return d[Math.round(((deg%360)+360)%360/22.5)%16]}
+function sdist(m){return m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m'}
+function adiff(a,b){var d=((b-a)%360+360)%360;return d>180?d-360:d}
+
+/* ══ BUILD PICKER ══ */
+function buildPicker(){
+  var pk=document.getElementById('picker');pk.innerHTML='';
+  DESTS.forEach(function(d,i){
+    var dist=hav(st.userLat,st.userLng,d.lat,d.lng),near=dist<=d.threshold;
+    var btn=document.createElement('div');
+    btn.className='dbt'+(i===0?' active':'')+(near?' nearby':'');
+    btn.dataset.i=i;btn.onclick=function(){selDest(i)};
+    btn.innerHTML='<div class="dbt-iw">'+d.icon+'</div><span class="dn">'+d.name+'</span><span class="dd">'+sdist(dist)+(near?' · near!':'')+'</span>';
+    pk.appendChild(btn);
+  });
+}
+function refreshPicker(){
+  DESTS.forEach(function(d,i){
+    var dist=hav(st.userLat,st.userLng,d.lat,d.lng),near=dist<=d.threshold;
+    var b=document.querySelector('.dbt[data-i="'+i+'"]');
+    if(!b)return;
+    b.querySelector('.dd').textContent=sdist(dist)+(near?' · near!':'');
+    b.classList.toggle('nearby',near);
+  });
+  /* Also keep the home view's vertical list in sync. */
+  refreshHomeList();
+}
+
+/* ══ HOME VIEW: vertical destination stack ══
+   Each tile is a full-width row with icon + name + Korean + distance/ETA.
+   Tapping a tile selects that destination AND jumps to Easy Path so the
+   user can start navigating immediately. */
+function buildHomeList(){
+  var el = document.getElementById('homeList');
+  if(!el) return;
+  el.innerHTML = '';
+  DESTS.forEach(function(d, i){
+    var dist = hav(st.userLat, st.userLng, d.lat, d.lng);
+    var near = dist <= d.threshold;
+    var row = document.createElement('button');
+    row.className = 'home-row' + (i === st.sel ? ' active' : '') + (near ? ' nearby' : '');
+    row.dataset.i = i;
+    row.onclick = function(){ selDest(i); setView('path'); };
+    row.innerHTML =
+      '<div class="home-row-iw">' + d.icon + '</div>' +
+      '<div class="home-row-text">' +
+        '<div class="home-row-name">' + d.name + '</div>' +
+        '<div class="home-row-sub">' + d.nameKo + ' · ' + d.eta + ' min</div>' +
+      '</div>' +
+      '<div class="home-row-dist">' +
+        '<div class="home-row-dnum">' + sdist(dist) + '</div>' +
+        (near ? '<div class="home-row-near">NEARBY</div>' : '<div class="home-row-arrow">›</div>') +
+      '</div>';
+    el.appendChild(row);
+  });
+}
+function refreshHomeList(){
+  DESTS.forEach(function(d, i){
+    var row = document.querySelector('.home-row[data-i="' + i + '"]');
+    if(!row) return;
+    var dist = hav(st.userLat, st.userLng, d.lat, d.lng);
+    var near = dist <= d.threshold;
+    var dn = row.querySelector('.home-row-dnum');
+    if(dn) dn.textContent = sdist(dist);
+    row.classList.toggle('nearby', near);
+    row.classList.toggle('active', i === st.sel);
+  });
+}
+
+/* ══ CAMERA ══ */
+function startCamera(){
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})
+  .then(function(s){document.getElementById('video').srcObject=s})
+  .catch(function(){document.getElementById('video').style.display='none'})
+  .finally(function(){
+    document.getElementById('permScreen').style.display='none';
+    showUI();startGPS();startOrientation();
+  });
+}
+
+function showUI(){
+  document.getElementById('arOverlay').style.display='block';
+  document.getElementById('picker').style.display='flex';
+  /* Show the centered top button row (Reservation + Easy Path + View Path). */
+  document.getElementById('topBtnRow').style.display='flex';
+  // zoom buttons toggled by setView based on active view
+  document.getElementById('topHud').style.display='block';
+  document.getElementById('miniCompass').style.display='flex';
+  /* Set the costume icon in the reservation card (uses existing ICO.costume) */
+  var rci = document.getElementById('reserveCardIcon');
+  if(rci) rci.innerHTML = ICO.costume;
+  buildPicker();
+  buildHomeList();
+  initReserveCodeCells();
+  setView('home');
+  selDest(0,true);
+}
+
+/* ══ RESERVATION MODAL ══ */
+function openReserveModal(){
+  /* Reset to the CODE entry step every time the modal opens — user must
+     enter (any) 6-digit code before seeing the reservation card. */
+  resetReserveCodeStep();
+  document.getElementById('reserveModal').classList.add('open');
+  /* Slight delay so iOS/Safari animates the sheet first, then focuses input */
+  setTimeout(function(){
+    var first=document.querySelector('.rcode-cell[data-i="0"]');
+    if(first) first.focus();
+  }, 280);
+}
+function closeReserveModal(){
+  document.getElementById('reserveModal').classList.remove('open');
+}
+
+/* Reset the code step (clears cells, disables CTA, restores title and
+   shows the code step / hides the card step). */
+function resetReserveCodeStep(){
+  var cells=document.querySelectorAll('.rcode-cell');
+  cells.forEach(function(c){c.value='';c.classList.remove('filled')});
+  var cellsWrap=document.getElementById('reserveCodeCells');
+  if(cellsWrap) cellsWrap.classList.remove('error');
+  var hint=document.getElementById('reserveCodeHint');
+  if(hint){
+    hint.textContent='Try any six numbers — for example 123456';
+    hint.classList.remove('error');
+  }
+  var btn=document.getElementById('reserveCodeSubmit');
+  if(btn) btn.disabled=true;
+  var ttl=document.getElementById('reserveTtl');
+  if(ttl) ttl.textContent='Enter Reservation Code';
+  var codeStep=document.getElementById('reserveCodeStep');
+  var cardStep=document.getElementById('reserveCardStep');
+  if(codeStep) codeStep.hidden=false;
+  if(cardStep) cardStep.hidden=true;
+}
+
+/* Submit handler: any 6 digits accepted, no real validation. Switches to
+   the reservation card step on success. */
+function submitReserveCode(){
+  var cells=document.querySelectorAll('.rcode-cell');
+  var code='';
+  cells.forEach(function(c){code += c.value});
+  if(!/^\d{6}$/.test(code)){
+    /* Trigger error shake + hint (shouldn't normally fire, since the CTA
+       only enables when all 6 cells contain digits). */
+    var cellsWrap=document.getElementById('reserveCodeCells');
+    if(cellsWrap){
+      cellsWrap.classList.remove('error');
+      // Force reflow so the animation re-triggers reliably
+      void cellsWrap.offsetWidth;
+      cellsWrap.classList.add('error');
+    }
+    var hint=document.getElementById('reserveCodeHint');
+    if(hint){hint.textContent='Please enter exactly 6 digits.';hint.classList.add('error');}
+    return;
+  }
+  /* Success — switch to the reservation card step */
+  document.getElementById('reserveCodeStep').hidden=true;
+  document.getElementById('reserveCardStep').hidden=false;
+  var ttl=document.getElementById('reserveTtl');
+  if(ttl) ttl.textContent='View My Reservation';
+}
+
+/* Wire up cell behavior: auto-advance on input, backspace to previous,
+   arrow-key navigation, paste-to-fill. Called once on page load. */
+function initReserveCodeCells(){
+  var cells=document.querySelectorAll('.rcode-cell');
+  if(!cells.length) return;
+  function refreshState(){
+    var allFilled=true;
+    cells.forEach(function(c){
+      if(c.value){c.classList.add('filled')} else {c.classList.remove('filled');allFilled=false}
+    });
+    var btn=document.getElementById('reserveCodeSubmit');
+    if(btn) btn.disabled=!allFilled;
+    /* Clear error state as soon as user resumes typing */
+    var cellsWrap=document.getElementById('reserveCodeCells');
+    if(cellsWrap) cellsWrap.classList.remove('error');
+    var hint=document.getElementById('reserveCodeHint');
+    if(hint && hint.classList.contains('error')){
+      hint.textContent='Try any six numbers — for example 123456';
+      hint.classList.remove('error');
+    }
+  }
+  cells.forEach(function(cell, idx){
+    cell.addEventListener('input', function(e){
+      /* Strip any non-digit input, keep only the last digit typed */
+      var v=cell.value.replace(/\D/g,'');
+      if(v.length>1) v=v.slice(-1);
+      cell.value=v;
+      refreshState();
+      if(v && idx<cells.length-1){
+        cells[idx+1].focus();
+        cells[idx+1].select();
+      }
+      /* If all cells filled, auto-submit for snappier UX */
+      if(idx===cells.length-1 && v){
+        var allFilled=true;
+        cells.forEach(function(c){if(!c.value) allFilled=false});
+        if(allFilled) submitReserveCode();
+      }
+    });
+    cell.addEventListener('keydown', function(e){
+      if(e.key==='Backspace' && !cell.value && idx>0){
+        cells[idx-1].focus();
+        cells[idx-1].select();
+        e.preventDefault();
+      } else if(e.key==='ArrowLeft' && idx>0){
+        cells[idx-1].focus();
+        cells[idx-1].select();
+        e.preventDefault();
+      } else if(e.key==='ArrowRight' && idx<cells.length-1){
+        cells[idx+1].focus();
+        cells[idx+1].select();
+        e.preventDefault();
+      } else if(e.key==='Enter'){
+        var btn=document.getElementById('reserveCodeSubmit');
+        if(btn && !btn.disabled) submitReserveCode();
+        e.preventDefault();
+      }
+    });
+    cell.addEventListener('focus', function(){cell.select()});
+    cell.addEventListener('paste', function(e){
+      /* Paste a 6-digit code into any cell — distributes across all cells */
+      var text=(e.clipboardData||window.clipboardData).getData('text')||'';
+      var digits=text.replace(/\D/g,'').slice(0, cells.length-idx);
+      if(!digits) return;
+      e.preventDefault();
+      for(var k=0;k<digits.length;k++){
+        if(idx+k < cells.length) cells[idx+k].value=digits[k];
+      }
+      refreshState();
+      var nextIdx=Math.min(idx+digits.length, cells.length-1);
+      cells[nextIdx].focus();
+      cells[nextIdx].select();
+      if(idx+digits.length >= cells.length){
+        var allFilled=true;
+        cells.forEach(function(c){if(!c.value) allFilled=false});
+        if(allFilled) submitReserveCode();
+      }
+    });
+  });
+}
+
+function reserveTakeMeThere(){
+  /* "Take me there" picks the Costume destination (id 2) and switches to
+     Easy Path so the user gets routed to the Dress-up Hub. */
+  closeReserveModal();
+  selDest(2);
+  setView('path');
+}
+
+/* ══ MISSION / QUEST: Find a Lantern ══
+   Toggling activates the lantern quest target — the compass needle then
+   points toward the LANTERN_QUEST coordinate (west of user) and a glowing
+   lantern pin appears to the LEFT of the compass dial. Tap again to clear. */
+function onMissionTap(){
+  st.questActive = !st.questActive;
+  /* Visual: toggle the quest active state on the mission button + show/hide
+     the lantern pin that floats next to the compass. */
+  var btn  = document.querySelector('.mission-btn');
+  var pin  = document.getElementById('lanternPin');
+  if(btn) btn.classList.toggle('active', st.questActive);
+  if(pin) pin.classList.toggle('on',     st.questActive);
+  /* Refresh the compass needle / distance / HUD to use the new target. */
+  onStateUpdate();
+}
+
+/* ══ GPS ══ */
+function startGPS(){
+  if(!navigator.geolocation)return;
+  navigator.geolocation.watchPosition(function(p){
+    st.userLat=p.coords.latitude;st.userLng=p.coords.longitude;st.gpsReady=true;
+    onStateUpdate();refreshPicker();
+  },{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+}
+
+/* ══ ORIENTATION ══ */
+function startOrientation(){
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    var n=document.getElementById('sensorNote');n.style.display='block';n.textContent='Tap for live compass';n.style.cursor='pointer';
+    n.onclick=function(){DeviceOrientationEvent.requestPermission().then(function(s){if(s==='granted'){n.style.display='none';listenOr()}}).catch(function(){n.style.display='none'})};
+  } else if(window.DeviceOrientationEvent) listenOr();
+  startSway();
+}
+function listenOr(){
+  window.addEventListener('deviceorientationabsolute',handleOr,true);
+  window.addEventListener('deviceorientation',handleOr,true);
+}
+function handleOr(e){
+  var h=null;
+  if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;
+  else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;
+  else if(e.alpha!=null)h=(360-e.alpha)%360;
+  if(h==null)return;
+  st.deviceHeading=h;
+  /* Beta: front-to-back tilt; ~0 lying flat, ~90 upright. Use raw value, clamped. */
+  if(e.beta!=null){
+    var b=e.beta;
+    if(b>180)b-=360;
+    st.devicePitch=Math.max(-90,Math.min(90,b));
+  }
+  onStateUpdate();
+}
+
+function onStateUpdate(){
+  /* Quest mode: when the lantern quest is active, the compass guides toward
+     the LANTERN target rather than the currently selected destination. The
+     lantern is placed slightly west of the user so the needle naturally
+     points to the left when the user faces north. */
+  var d = st.questActive
+    ? { lat:LANTERN_QUEST.lat, lng:LANTERN_QUEST.lng, name:LANTERN_QUEST.name }
+    : DESTS[st.sel];
+  var dist=hav(st.userLat,st.userLng,d.lat,d.lng);
+  var bear=brng(st.userLat,st.userLng,d.lat,d.lng);
+  st.targetBearing=bear;
+
+  var rel=((bear-st.deviceHeading)%360+360)%360;
+  animNeedle(rel);
+  rotateMiniCompass(st.deviceHeading);
+  updateHUD(dist, bear);
+
+  /* Feed AR-path targets from existing nav math (NOT hardcoded). */
+  /* Normalize relative angle to [-180,180] for symmetric left/right curvature. */
+  var relSigned = ((bear - st.deviceHeading + 540) % 360) - 180;
+  st.pathRelTarget   = relSigned;
+  /* Neutral phone hold while walking is roughly 60-70° beta. Subtract neutral so 0=neutral. */
+  st.pathPitchTarget = st.devicePitch - 65;
+
+  if(st.view==='path') updateARPin(dist,bear);
+  animDistTo(dist);
+  if(st.view==='map'){drawMapBg();drawMapRoute();placeMapPins();refreshMapTray();updateRouteSheet();}
+
+  var nb=document.getElementById('nearbyAlert');
+  if(dist<=VERY_NEAR){nb.style.display='block';setTimeout(function(){nb.style.display='none'},5000)}else nb.style.display='none';
+}
+
+/* ══ HUD ══ */
+function updateHUD(dist,bear){
+  var d=DESTS[st.sel];
+  var rel=((bear-st.deviceHeading)%360+360)%360;
+  var diff=adiff(st.deviceHeading,bear);
+  var arrow='↑',instr='Continue straight';
+  if(Math.abs(diff)>150){arrow='↓';instr='Turn around'}
+  else if(diff>30){arrow='→';instr='Turn right'}
+  else if(diff<-30){arrow='←';instr='Turn left'}
+  document.getElementById('hudArrow').textContent=arrow;
+  document.getElementById('hudInstruction').textContent=instr;
+  document.getElementById('hudDist').textContent=sdist(dist)+' away · '+dlab(rel)+' '+Math.round(rel)+'°';
+  document.getElementById('hudDestName').textContent=d.name;
+  document.getElementById('hudDestSub').textContent='인천 '+d.nameKo;
+  document.getElementById('hudDestIcon').innerHTML=d.icon;
+}
+
+/* ══ AR PIN ══ */
+function updateARPin(dist,bear){
+  var diff=adiff(st.deviceHeading,bear);
+  var pin=document.getElementById('arPin');
+  var arrow=document.getElementById('edgeArrow');
+  var d=DESTS[st.sel];
+
+  document.getElementById('pinName').textContent=d.name;
+  document.getElementById('pinDistLabel').textContent=sdist(dist)+' away';
+  document.getElementById('pinIcon').innerHTML=d.icon;
+
+  /* PATH VIEW: lock the pin over the road's vanishing point (the red landing-pad
+     target on the ground). The pin stays planted there regardless of bearing —
+     the road itself bends to indicate direction. The pin also rides along with
+     road curvature so it tracks the same point in world space. */
+  if(st.view === 'path'){
+    pin.classList.add('visible');
+    arrow.style.display='none';
+    /* Map SVG viewBox coordinates → screen pixels.
+       SVG uses preserveAspectRatio="none" filling #easyPathView (which is
+       inset:0 0 118px 0), so SVG is W=window.innerWidth, H=innerHeight-118. */
+    var topCx = PATH_VB_W/2 + (Math.max(-PATH_BEND_DEG, Math.min(PATH_BEND_DEG, st.pathRel)) / PATH_BEND_DEG) * PATH_BEND_PX;
+    var W = window.innerWidth;
+    var H = window.innerHeight - 70;
+    var sx = (topCx / PATH_VB_W) * W;
+    var sy = (PATH_TOP_Y / PATH_VB_H) * H;
+    pin.style.left = sx + 'px';
+    pin.style.top  = sy + 'px';
+    /* Anchor the rotated drop's visible tip on the red target dot. */
+    pin.style.translate = '-50% -86%';
+    return;
+  }
+
+  /* COMPASS VIEW: original FOV-based behavior unchanged */
+  if(Math.abs(diff)<=PIN_FOV){
+    pin.classList.add('visible');
+    arrow.style.display='none';
+    var frac=diff/PIN_FOV;
+    var cx=50+frac*20;
+    pin.style.left=cx+'%';
+    pin.style.top=(22+Math.min(dist/400,1)*18)+'%';
+    pin.style.translate='-50% 0';
+  } else {
+    pin.classList.remove('visible');
+    var W2=window.innerWidth,H2=window.innerHeight;
+    var ax,ay,rot;
+    if(Math.abs(diff)>120){ax=W2/2;ay=80;rot=diff>0?130:-130}
+    else if(diff>0){ax=W2-58;ay=H2*0.36;rot=90}
+    else{ax=58;ay=H2*0.36;rot=-90}
+    arrow.style.display='block';
+    arrow.style.left=(ax-24)+'px';arrow.style.top=(ay-24)+'px';
+    arrow.querySelector('svg').style.transform='rotate('+rot+'deg)';
+  }
+}
+
+/* ══ MINI COMPASS ══ */
+function rotateMiniCompass(heading){
+  var mc=document.querySelector('#miniCompass .mc-needle');
+  if(mc) mc.style.transform='rotate('+(-(heading))+'deg)';
+}
+
+/* ══ ZOOM VIEW (map only) ══ */
+function zoomView(factor){
+  // Only the View Path (map) view is scalable. Compass and Easy Path are not.
+  if(st.view !== 'map') return;
+  zoomMap(factor);
+}
+
+/* ══ VIEW SWITCHING ══ */
+function setView(v){
+  st.view=v;
+  /* Body class signals which top-level view is active for view-specific CSS */
+  document.body.classList.remove('view-home','view-path','view-map');
+  document.body.classList.add('view-' + v);
+  ['btnPath','btnMap'].forEach(function(id){
+    var b=document.getElementById(id); if(b) b.classList.remove('active');
+  });
+  if(v==='path') document.getElementById('btnPath').classList.add('active');
+  if(v==='map')  document.getElementById('btnMap').classList.add('active');
+
+  document.getElementById('homeView').style.display      = v==='home'?'flex':'none';
+  document.getElementById('easyPathView').style.display  = v==='path'?'block':'none';
+  document.getElementById('mapView').style.display       = v==='map'?'block':'none';
+  // Zoom buttons only appear in map view (the only scalable view)
+  document.getElementById('zoomBtns').style.display      = v==='map'?'flex':'none';
+  document.getElementById('arPin').classList.toggle('visible',false);
+  document.getElementById('arPin').classList.toggle('path-mode', v==='path');
+  document.getElementById('edgeArrow').style.display='none';
+
+  document.getElementById('video').style.opacity = v==='map'?'0':'1';
+  document.getElementById('arOverlay').style.display = v==='map'?'none':'block';
+
+  if(v==='map'){setTimeout(function(){drawMapView()},60)}
+  /* Easy Path animation loop: only run when path view is active */
+  if(v==='path'){ startPathLoop(); } else { stopPathLoop(); }
+  onStateUpdate();
+}
+
+/* ══ SELECT DESTINATION ══ */
+function selDest(i,silent){
+  st.sel=i;var d=DESTS[i];
+  /* Picking a destination tile clears any active lantern quest — the user
+     has chosen a new target, so stop tracking the lantern. (Lantern pin
+     and mission button no longer render after the compass view was
+     removed, but the questActive state is still cleared defensively.) */
+  if(st.questActive){
+    st.questActive=false;
+    var mb=document.querySelector('.mission-btn'); if(mb) mb.classList.remove('active');
+    var lp=document.getElementById('lanternPin'); if(lp) lp.classList.remove('on');
+  }
+  document.querySelectorAll('.dbt').forEach(function(b){b.classList.remove('active')});
+  var btn=document.querySelector('.dbt[data-i="'+i+'"]');if(btn)btn.classList.add('active');
+  /* Update the home view's vertical list highlight as well. */
+  document.querySelectorAll('.home-row').forEach(function(b){b.classList.remove('active')});
+  var hrow=document.querySelector('.home-row[data-i="'+i+'"]');if(hrow)hrow.classList.add('active');
+  var dTagEl=document.getElementById('dTag');if(dTagEl) dTagEl.textContent=d.name;
+  refreshMapTray();
+  if(!silent) onStateUpdate();
+  else{
+    var dist=hav(st.userLat,st.userLng,d.lat,d.lng);
+    var dNumEl=document.getElementById('dNum');
+    if(dNumEl) dNumEl.textContent=Math.round(dist);
+    onStateUpdate();
+  }
+}
+
+/* ══ COMPASS NEEDLE ══ */
+var $dial=null;
+function dial(){if(!$dial)$dial=document.getElementById('dialEl');return $dial}
+function animNeedle(target){
+  /* No-op when the dial element isn't present (compass view was removed). */
+  var d=dial(); if(!d) return;
+  cancelAnimationFrame(st.swayId);cancelAnimationFrame(st.animId);
+  var s=st.curAngle,df=target-s;
+  if(df>180)df-=360;if(df<-180)df+=360;
+  var t0=performance.now();
+  function step(n){
+    var p=Math.min((n-t0)/480,1),e=1-Math.pow(1-p,3);
+    st.curAngle=s+df*e;
+    d.style.transform='rotate('+st.curAngle+'deg)';
+    if(p<1)st.animId=requestAnimationFrame(step);
+    else{st.curAngle=target;startSway()}
+  }
+  st.animId=requestAnimationFrame(step);
+}
+function startSway(){
+  var d=dial(); if(!d) return;
+  cancelAnimationFrame(st.swayId);
+  var ph=Math.random()*Math.PI*2,base=st.curAngle;
+  function step(){ph+=0.016;d.style.transform='rotate('+(base+Math.sin(ph)*1.5)+'deg)';st.swayId=requestAnimationFrame(step)}
+  st.swayId=requestAnimationFrame(step);
+}
+function animDistTo(target){
+  var el=document.getElementById('dNum');
+  if(!el) return;
+  var from=parseInt(el.textContent)||0,t0=performance.now();
+  function step(n){var p=Math.min((n-t0)/700,1),e=1-Math.pow(1-p,3);el.textContent=Math.round(from+(target-from)*e);if(p<1)requestAnimationFrame(step)}
+  requestAnimationFrame(step);
+}
+
+/* ══ AR PATH (Easy Path) — dynamic trapezoid road + arrows ══ */
+/* Visual matches the reference design (red ground-plane trapezoid with chevrons),
+   but is fully dynamic:
+   - Top of the trapezoid shifts left/right based on relative angle to destination
+   - Stage container tilts in perspective with phone pitch (beta)
+   - Container translates horizontally with heading delta for parallax feel
+   - Smoothed each frame via easing (no jitter)
+   - Path sits low on the screen — top Y near 56% of viewBox height */
+
+var PATH_VB_W = 390, PATH_VB_H = 844;
+/* Geometry constants — original layout: road recedes into the distance,
+   anchored at the bottom of the screen and shrinking toward the horizon. */
+var PATH_TOP_Y       = 410;   /* y of trapezoid top edge — far horizon (~49% of viewBox) */
+var PATH_BOT_Y       = 844;   /* viewBox bottom — near user */
+var PATH_TOP_HALF_W  = 45;    /* half-width at horizon (top) */
+var PATH_BOT_HALF_W  = 110;   /* half-width at viewer (bottom) */
+var PATH_STRIP_TOP_W = 13;    /* center highlight strip half-width at top */
+var PATH_STRIP_BOT_W = 23;    /* center highlight strip half-width at bottom */
+var PATH_BEND_PX     = 110;   /* max horizontal shift of the top edge from center */
+var PATH_BEND_DEG    = 60;    /* relative angle (deg) that produces full bend */
+
+/* Build trapezoid + arrow placement from a smoothed signed relative angle */
+function buildTrapezoidGeometry(relAngleDeg){
+  var W = PATH_VB_W;
+  var cx = W / 2;
+  var clamped = Math.max(-PATH_BEND_DEG, Math.min(PATH_BEND_DEG, relAngleDeg));
+  /* Top of road shifts opposite of where you are looking, so the road appears
+     to point toward the destination. Negative relAngle = destination is left
+     of heading, so push top to the left. */
+  var topShift = (clamped / PATH_BEND_DEG) * PATH_BEND_PX;
+  var topCx = cx + topShift;
+  var botCx = cx;  /* base anchored to user (bottom-center) */
+
+  /* Outer trapezoid corners — top-left, top-right, bottom-right, bottom-left */
+  var roadPts =
+    (topCx - PATH_TOP_HALF_W).toFixed(1) + ',' + PATH_TOP_Y + ' ' +
+    (topCx + PATH_TOP_HALF_W).toFixed(1) + ',' + PATH_TOP_Y + ' ' +
+    (botCx + PATH_BOT_HALF_W).toFixed(1) + ',' + PATH_BOT_Y + ' ' +
+    (botCx - PATH_BOT_HALF_W).toFixed(1) + ',' + PATH_BOT_Y;
+
+  /* Center highlight strip — narrower trapezoid following the same axis */
+  var stripPts =
+    (topCx - PATH_STRIP_TOP_W).toFixed(1) + ',' + PATH_TOP_Y + ' ' +
+    (topCx + PATH_STRIP_TOP_W).toFixed(1) + ',' + PATH_TOP_Y + ' ' +
+    (botCx + PATH_STRIP_BOT_W).toFixed(1) + ',' + PATH_BOT_Y + ' ' +
+    (botCx - PATH_STRIP_BOT_W).toFixed(1) + ',' + PATH_BOT_Y;
+
+  return {
+    roadPts: roadPts,
+    stripPts: stripPts,
+    topCx: topCx, botCx: botCx
+  };
+}
+
+/* Render upward chevron arrows along the (possibly tilted) centerline. */
+function renderRoadArrows(topCx, botCx){
+  var g = document.getElementById('pgArrows');
+  if(!g) return;
+  /* Arrow positions along the road, expressed as t in [0..1]
+     where 0 = top of road (far) and 1 = bottom (near user).
+     Brightest near the user, fading toward the horizon. */
+  var stops = [
+    {t:0.95, op:0.92, w:24},
+    {t:0.78, op:0.85, w:23},
+    {t:0.60, op:0.72, w:22},
+    {t:0.42, op:0.55, w:20},
+    {t:0.26, op:0.40, w:18}
+  ];
+  var html = '';
+  stops.forEach(function(s){
+    /* Linear interp center along the trapezoid axis (top → bottom) */
+    var cy = PATH_TOP_Y + (PATH_BOT_Y - PATH_TOP_Y) * s.t;
+    var cx = topCx + (botCx - topCx) * s.t;
+    /* Arrow is the same chevron polygon as the reference, anchored at cx,cy */
+    var w = s.w;
+    var halfH = 18;            // chevron vertical span
+    var notch = 8;             // depth of the notch
+    /* Polygon points (top, bottom-left, notch-center, bottom-right) */
+    var p =
+      cx + ',' + (cy - halfH) + ' ' +
+      (cx - w) + ',' + (cy + halfH - 5) + ' ' +
+      cx + ',' + (cy + halfH - 5 - notch) + ' ' +
+      (cx + w) + ',' + (cy + halfH - 5);
+    html += '<polygon points="' + p + '" fill="rgba(255,80,45,' + s.op + ')"/>';
+  });
+  g.innerHTML = html;
+}
+
+/* Smoothed per-frame update */
+function pathFrame(){
+  var EASE_REL   = 0.18;
+  var EASE_PITCH = 0.12;
+  st.pathRel   += (st.pathRelTarget   - st.pathRel)   * EASE_REL;
+  st.pathPitch += (st.pathPitchTarget - st.pathPitch) * EASE_PITCH;
+
+  /* 1) Update SVG geometry from smoothed relative angle */
+  var geom = buildTrapezoidGeometry(st.pathRel);
+  var roadEl   = document.getElementById('pgRoad');
+  var stripEl  = document.getElementById('pgCenterStrip');
+  var lineEl   = document.getElementById('pgCenterLine');
+  var destPin  = document.getElementById('pgDestPin');
+  if(roadEl)  roadEl.setAttribute('points', geom.roadPts);
+  if(stripEl) stripEl.setAttribute('points', geom.stripPts);
+  if(lineEl){
+    lineEl.setAttribute('x1', geom.topCx.toFixed(1));
+    lineEl.setAttribute('y1', PATH_TOP_Y);
+    lineEl.setAttribute('x2', geom.botCx.toFixed(1));
+    lineEl.setAttribute('y2', PATH_BOT_Y);
+  }
+  /* Destination pin sits at the road's vanishing point — its tip rests on
+     the top edge of the trapezoid so it looks like it's planted on the road. */
+  if(destPin){
+    destPin.setAttribute('transform', 'translate(' + geom.topCx.toFixed(1) + ',' + PATH_TOP_Y + ')');
+    destPin.style.display = '';
+  }
+  renderRoadArrows(geom.topCx, geom.botCx);
+
+  /* 2) World-anchored container transform — keeps the path responsive
+        to camera/phone movement even though the geometry already encodes
+        most of the direction. */
+  var stage = document.getElementById('easyPathStage');
+  var stageTranslate = 0;
+  if(stage){
+    stageTranslate = Math.max(-70, Math.min(70, st.pathRel * 0.45));
+    var rotX  = Math.max(-22, Math.min(22, -st.pathPitch * 0.35));
+    var scale = 1 + Math.max(-0.08, Math.min(0.08, st.pathPitch * 0.0025));
+    stage.style.transform =
+      'translateX(' + stageTranslate.toFixed(2) + 'px) ' +
+      'rotateX(' + rotX.toFixed(2) + 'deg) ' +
+      'scale(' + scale.toFixed(3) + ')';
+  }
+
+  /* 3) Anchor the HTML #arPin so the drop's visible tip lands DEAD CENTER
+        on the red dot. The .pin-shell is a 84px square rotated -45°, so
+        its sharp corner protrudes ~17px below the box. With the label
+        below, total element height is ~117px, putting the visual tip at
+        about 86% down the element — matches transform-origin in CSS. */
+  var arPinEl = document.getElementById('arPin');
+  if(arPinEl && arPinEl.classList.contains('path-mode')){
+    arPinEl.classList.add('visible');
+    var W = window.innerWidth;
+    var H = window.innerHeight - 70;  // matches #easyPathView inset
+    var sx = (geom.topCx / PATH_VB_W) * W + stageTranslate;
+    var sy = (PATH_TOP_Y / PATH_VB_H) * H;
+    arPinEl.style.left = sx.toFixed(1) + 'px';
+    arPinEl.style.top  = sy.toFixed(1) + 'px';
+    arPinEl.style.translate = '-50% -86%';
+  }
+
+  if(st.view === 'path'){
+    st.pathRafId = requestAnimationFrame(pathFrame);
+  } else {
+    st.pathRafId = null;
+  }
+}
+
+function startPathLoop(){
+  if(st.pathRafId != null) return;
+  /* Snap smoothed values closer to targets so first frame doesn't jump from 0 */
+  st.pathRel   = st.pathRelTarget   * 0.5;
+  st.pathPitch = st.pathPitchTarget * 0.5;
+  st.pathRafId = requestAnimationFrame(pathFrame);
+}
+function stopPathLoop(){
+  if(st.pathRafId != null){ cancelAnimationFrame(st.pathRafId); st.pathRafId = null; }
+}
+
+/* ══ MAP ══ */
+var MAP_BOUNDS={minLat:37.4715,maxLat:37.4792,minLon:126.6118,maxLon:126.6215};
+function ll2xy(lat,lon,w,h){
+  return{
+    x:(lon-MAP_BOUNDS.minLon)/(MAP_BOUNDS.maxLon-MAP_BOUNDS.minLon)*w,
+    y:(1-(lat-MAP_BOUNDS.minLat)/(MAP_BOUNDS.maxLat-MAP_BOUNDS.minLat))*h
+  };
+}
+
+function drawMapBg(){
+  var c=document.getElementById('mapCanvas');
+  var w=c.offsetWidth,h=c.offsetHeight;
+  if(!w||!h)return;
+  c.width=w;c.height=h;
+  var ctx=c.getContext('2d');
+  ctx.fillStyle='#060c16';ctx.fillRect(0,0,w,h);
+  var wg=ctx.createLinearGradient(w*0.45,0,w,h*0.55);
+  wg.addColorStop(0,'rgba(10,52,110,0.95)');wg.addColorStop(0.5,'rgba(8,38,88,0.9)');wg.addColorStop(1,'rgba(5,28,65,0.85)');
+  ctx.fillStyle=wg;
+  ctx.beginPath();ctx.moveTo(w*0.52,0);ctx.lineTo(w,0);ctx.lineTo(w,h*0.62);ctx.quadraticCurveTo(w*0.8,h*0.42,w*0.52,h*0.1);ctx.closePath();ctx.fill();
+  ctx.save();ctx.globalAlpha=0.12;ctx.strokeStyle='rgba(80,160,255,1)';ctx.lineWidth=1;
+  for(var wi=0;wi<6;wi++){ctx.beginPath();var wy=h*(0.05+wi*0.08);ctx.moveTo(w*0.5,wy);ctx.lineTo(w,wy+h*0.02);ctx.stroke();}
+  ctx.restore();
+  ctx.fillStyle='rgba(14,60,30,0.80)';ctx.beginPath();ctx.ellipse(w*0.28,h*0.68,w*0.12,h*0.07,0.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(22,90,40,0.45)';ctx.beginPath();ctx.ellipse(w*0.25,h*0.66,w*0.06,h*0.035,0.4,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(w*0.58,h*0.8,w*0.08,h*0.055,-0.1,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(22,28,48,0.75)';
+  [[0.08,0.08,0.14,0.12],[0.28,0.08,0.16,0.1],[0.52,0.33,0.12,0.1],[0.08,0.48,0.12,0.11],[0.28,0.48,0.14,0.1],[0.08,0.63,0.15,0.08],[0.35,0.62,0.13,0.08],[0.52,0.5,0.11,0.09],[0.68,0.36,0.09,0.08]].forEach(function(b){ctx.fillRect(b[0]*w,b[1]*h,b[2]*w,b[3]*h);ctx.strokeStyle='rgba(60,80,130,0.22)';ctx.lineWidth=1;ctx.strokeRect(b[0]*w,b[1]*h,b[2]*w,b[3]*h);});
+  var roadDefs=[{pts:[0,0.44,1,0.41],main:true},{pts:[0.49,0,0.47,1],main:true},{pts:[0,0.27,1,0.30],main:false},{pts:[0,0.61,0.92,0.57],main:false},{pts:[0.24,0,0.22,1],main:false},{pts:[0.71,0,0.73,1],main:false},{pts:[0,0.74,0.82,0.7],main:false},{pts:[0,0.5,0.5,0.24],main:false},{pts:[0.5,0.7,1,0.5],main:false}];
+  roadDefs.forEach(function(rd){var r=rd.pts;ctx.beginPath();ctx.moveTo(r[0]*w,r[1]*h);ctx.lineTo(r[2]*w,r[3]*h);ctx.strokeStyle=rd.main?'rgba(255,230,120,0.08)':'rgba(180,200,255,0.06)';ctx.lineWidth=rd.main?20:14;ctx.stroke();ctx.strokeStyle=rd.main?'rgba(220,190,80,0.30)':'rgba(140,165,220,0.18)';ctx.lineWidth=rd.main?6:4;ctx.stroke();if(rd.main){ctx.strokeStyle='rgba(255,220,80,0.18)';ctx.lineWidth=1.5;ctx.setLineDash([8,6]);ctx.stroke();ctx.setLineDash([]);}});
+  ctx.strokeStyle='rgba(50,65,100,0.10)';ctx.lineWidth=0.5;
+  for(var gx=0;gx<w;gx+=w*0.04){ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,h);ctx.stroke()}
+  for(var gy=0;gy<h;gy+=h*0.05){ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(w,gy);ctx.stroke()}
+}
+
+function drawMapRoute(){
+  var svg=document.getElementById('routeSvg');svg.innerHTML='';
+  var w=svg.offsetWidth||window.innerWidth,h=svg.offsetHeight||window.innerHeight;
+  if(!w||!h||!DESTS[st.sel])return;
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  /* The red path now starts at INCHEON STATION on the map (matches the
+     POI label positioned at 55% / 72% via CSS) rather than at the live
+     user location — gives the route a stable, recognizable origin. */
+  var up = { x: w * 0.55, y: h * 0.72 };
+  var dp = ll2xy(DESTS[st.sel].lat, DESTS[st.sel].lng, w, h);
+  var ns=function(tag){return document.createElementNS('http://www.w3.org/2000/svg',tag)};
+  var defs=ns('defs'),lg=ns('linearGradient');
+  lg.id='rtg';lg.setAttribute('gradientUnits','userSpaceOnUse');lg.setAttribute('x1',up.x);lg.setAttribute('y1',up.y);lg.setAttribute('x2',dp.x);lg.setAttribute('y2',dp.y);
+  lg.innerHTML='<stop offset="0%" stop-color="rgba(232,48,26,0.9)"/><stop offset="100%" stop-color="rgba(255,110,70,0.85)"/>';
+  defs.appendChild(lg);svg.appendChild(defs);
+  var mx=(up.x+dp.x)/2+25,my=(up.y+dp.y)/2-35;
+  var pd='M '+up.x+' '+up.y+' Q '+mx+' '+my+' '+dp.x+' '+dp.y;
+  var glow2=ns('path');glow2.setAttribute('d',pd);glow2.setAttribute('fill','none');glow2.setAttribute('stroke','rgba(232,48,26,0.12)');glow2.setAttribute('stroke-width','22');glow2.setAttribute('stroke-linecap','round');svg.appendChild(glow2);
+  var glow=ns('path');glow.setAttribute('d',pd);glow.setAttribute('fill','none');glow.setAttribute('stroke','rgba(232,48,26,0.28)');glow.setAttribute('stroke-width','12');glow.setAttribute('stroke-linecap','round');svg.appendChild(glow);
+  var path=ns('path');path.setAttribute('d',pd);path.setAttribute('fill','none');path.setAttribute('stroke','url(#rtg)');path.setAttribute('stroke-width','5');path.setAttribute('stroke-linecap','round');svg.appendChild(path);
+  for(var t=0.12;t<1;t+=0.20){var bx=up.x*(1-t)*(1-t)+2*mx*(1-t)*t+dp.x*t*t,by=up.y*(1-t)*(1-t)+2*my*(1-t)*t+dp.y*t*t;var dot=ns('circle');dot.setAttribute('cx',bx);dot.setAttribute('cy',by);dot.setAttribute('r','5');dot.setAttribute('fill','rgba(232,48,26,0.80)');dot.setAttribute('stroke','rgba(255,255,255,0.3)');dot.setAttribute('stroke-width','1.5');svg.appendChild(dot);}
+  var destRing=ns('circle');destRing.setAttribute('cx',dp.x);destRing.setAttribute('cy',dp.y);destRing.setAttribute('r','18');destRing.setAttribute('fill','rgba(232,48,26,0.12)');destRing.setAttribute('stroke','rgba(232,48,26,0.5)');destRing.setAttribute('stroke-width','1.5');svg.appendChild(destRing);
+}
+
+function placeMapPins(){
+  var el=document.getElementById('mapPins');el.innerHTML='';
+  var w=el.offsetWidth||window.innerWidth,h=el.offsetHeight||window.innerHeight;
+  DESTS.forEach(function(d,i){
+    var p=ll2xy(d.lat,d.lng,w,h);
+    var dist=hav(st.userLat,st.userLng,d.lat,d.lng);
+    var isActive=i===st.sel;
+    /* Pin body (label + stem + icon) — anchored ABOVE the lat/lng coordinate.
+       Its bottom edge floats slightly above the point so the icon doesn't
+       cover the red destination ring. */
+    var pin=document.createElement('div');
+    pin.className='mpin'+(isActive?' dest':' hidden');
+    pin.dataset.id=i;pin.style.left=p.x+'px';pin.style.top=p.y+'px';
+    pin.innerHTML='<div class="mpin-lbl"><div class="mpin-name">'+d.name+'</div><div class="mpin-sub">'+sdist(dist)+'</div></div>'+
+                  '<div class="mpin-stem"></div>'+
+                  '<div class="mpin-glass">'+d.icon+'</div>';
+    if(!isActive)pin.style.pointerEvents='all';
+    pin.addEventListener('click',(function(idx){return function(){selDest(idx);drawMapView()}})(i));
+    el.appendChild(pin);
+    /* Tail dot — a SEPARATE sibling element placed at the EXACT (p.x, p.y)
+       coordinate with translate(-50%, -50%). Its center sits dead-on the
+       lat/lng — concentric with the red destination ring (which is also
+       drawn at (dp.x, dp.y) in the SVG). This decouples the dot's position
+       from the mpin's flex-layout math entirely. */
+    var tail=document.createElement('div');
+    tail.className='mpin-tail-dot'+(isActive?' active':'')+(isActive?'':' hidden');
+    tail.style.left=p.x+'px';
+    tail.style.top=p.y+'px';
+    if(!isActive)tail.style.pointerEvents='none';
+    el.appendChild(tail);
+  });
+  var ud=document.getElementById('mapUserDot'),up=ll2xy(st.userLat,st.userLng,w,h);
+  ud.style.left=up.x+'px';ud.style.top=up.y+'px';
+  var hl=document.getElementById('hdgLine');
+  if(hl)hl.style.transform='translateX(-50%) rotate('+st.deviceHeading+'deg)';
+}
+
+function buildMapTray(){
+  var ms=document.getElementById('mapScroll');
+  if(!ms||ms.children.length>0)return;
+  DESTS.forEach(function(d,i){
+    var dist=hav(st.userLat,st.userLng,d.lat,d.lng);
+    var mc=document.createElement('div');
+    mc.className='mcard'+(i===st.sel?' on':'');
+    mc.dataset.i=i;
+    mc.innerHTML='<div class="mcard-ico">'+d.icon+'</div><div><div class="mcard-name">'+d.name+'</div><div class="mcard-dist">'+sdist(dist)+'</div></div>';
+    mc.addEventListener('click',(function(idx){return function(){selDest(idx);drawMapView()}})(i));
+    ms.appendChild(mc);
+  });
+}
+function refreshMapTray(){
+  document.querySelectorAll('.mcard').forEach(function(c){
+    var i=parseInt(c.dataset.i);c.classList.toggle('on',i===st.sel);
+    var dist=hav(st.userLat,st.userLng,DESTS[i].lat,DESTS[i].lng);
+    c.querySelector('.mcard-dist').textContent=sdist(dist);
+  });
+}
+
+function updateRouteSheet(){
+  var d=DESTS[st.sel],dist=hav(st.userLat,st.userLng,d.lat,d.lng),km=(dist/1000).toFixed(1),mins=d.eta;
+  var now=new Date();now.setMinutes(now.getMinutes()+mins);
+  var hh=now.getHours(),mm=now.getMinutes(),ap=hh>=12?'PM':'AM';hh=hh%12||12;
+  var ts=hh+':'+(mm<10?'0':'')+mm+' '+ap;
+  var ttl=document.getElementById('sheetTtl'),meta=document.getElementById('sheetMeta'),arr=document.getElementById('sheetArrive');
+  if(ttl)ttl.textContent=d.name+' Route';if(meta)meta.textContent=km+' km · '+mins+' min walk';if(arr)arr.textContent='Arrive ~'+ts;
+}
+
+function drawMapView(){drawMapBg();drawMapRoute();placeMapPins();buildMapTray();refreshMapTray();updateRouteSheet();}
+function zoomMap(f){
+  st.mapScale = Math.max(0.4, Math.min(4, st.mapScale * f));
+  applyMapScale();
+  if(st.view==='map') drawMapView();
+}
+function applyMapScale(){
+  var mv = document.getElementById('mapView');
+  if(!mv) return;
+  // Scale the map content (canvas, route, pins) but keep controls/tray/sheet at native size
+  var c = document.getElementById('mapCanvas');
+  var rs = document.getElementById('routeSvg');
+  var mp = document.getElementById('mapPins');
+  var ud = document.getElementById('mapUserDot');
+  [c, rs, mp, ud].forEach(function(el){
+    if(!el) return;
+    el.style.transformOrigin = '50% 50%';
+    el.style.transform = 'scale(' + st.mapScale + ')';
+  });
+}
+
+/* ══ DEMO SIMULATION ══ */
+var demoH=0, demoT=0;
+setInterval(function(){
+  if(st.deviceHeading===0){demoH=(demoH+0.8)%360;st.deviceHeading=demoH;onStateUpdate();}
+  /* Gentle simulated pitch wobble when no real sensor data, so the AR path
+     visibly responds on desktop / sensor-less environments. */
+  if(st.devicePitch===0){
+    demoT += 0.04;
+    st.devicePitch = 65 + Math.sin(demoT) * 8;  /* ~57°..73° around neutral */
+  }
+},55);
+setInterval(function(){
+  if(!st.gpsReady){st.userLat+=(Math.random()-.5)*0.000015;st.userLng+=(Math.random()-.5)*0.000015;onStateUpdate();refreshPicker();}
+},3000);
+
+window.addEventListener('resize',function(){if(st.view==='map')drawMapView()});
+</script>
+</body>
+</html>
